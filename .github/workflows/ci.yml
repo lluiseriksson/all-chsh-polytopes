@@ -1,0 +1,54 @@
+name: Verification Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip mpmath pytest
+      - name: Run exact rational zero-float verification
+        run: python verify/verify_zero_float.py
+      - name: Run 50-digit mpmath verification
+        run: python verify/hp_check.py
+      - name: Run pytest suite with warnings as errors
+        run: pytest -W error -v
+
+  lean-formalization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build Pure-Init Lean 4.36.0 formalization and audit axioms
+        run: |
+          cd lean
+          lake build 2>&1 | tee build.log
+          python3 - <<'PY'
+          import pathlib, re
+          src = pathlib.Path("AllChshPolytopes.lean").read_text(encoding="utf-8")
+          code = re.sub(r"/-.*?-/", "", src, flags=re.S)
+          code = re.sub(r"--.*", "", code)
+          for forbidden in ["sorry", "admit", "native_decide"]:
+              assert not re.search(rf"\b{forbidden}\b", code), f"Forbidden token found: {forbidden}"
+          log = pathlib.Path("build.log").read_text(encoding="utf-8")
+          ax_lines = [l for l in log.splitlines() if "depends on axioms:" in l]
+          assert len(ax_lines) == 9, f"Expected 9 axiom audit lines, found {len(ax_lines)}"
+          allowed = {"propext", "Quot.sound"}
+          for line in ax_lines:
+              m = re.search(r"depends on axioms: \[(.*)\]", line)
+              assert m is not None, f"Unparseable axiom line: {line}"
+              axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
+              assert axioms <= allowed, f"Unexpected axioms in line: {line}"
+          print("LEAN_AXIOM_AUDIT_PASS: 9/9 theorems strictly <= {propext, Quot.sound}")
+          PY

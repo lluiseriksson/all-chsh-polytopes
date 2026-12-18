@@ -1,0 +1,843 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\emergencystretch=1.5em
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black,
+  pdftitle={Complete Resolution of Pironio's Conjecture on All CHSH Polytopes via Four-Layer Max-Flow Min-Cut and Polymatroid Intersection},
+  pdfauthor={Lluis Eriksson}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\LL}{\mathcal{L}}
+\newcommand{\NS}{\mathcal{NS}}
+\newcommand{\ANS}{\mathcal{A}_{\mathrm{NS}}}
+\newcommand{\BB}{\mathcal{B}}
+\newcommand{\NN}{\mathcal{N}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\barS}{\overline{S}}
+\newcommand{\barT}{\overline{T}}
+
+\title{\textbf{Complete Resolution of Pironio's Conjecture on All CHSH Polytopes\\
+via Four-Layer Max-Flow Min-Cut and Polymatroid Intersection}}
+\author{Lluis Eriksson}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In 2014, Pironio (\emph{J.\ Phys.\ A: Math.\ Theor.}\ \textbf{47}, 424020) proved that all non-trivial facet inequalities of the bipartite local polytope $\LL[(2,2),(w_1,\dots,w_n)]$ are liftings of the Clauser-Horne-Shimony-Holt (CHSH) inequality, and conjectured (Conjecture~2) that the same holds for $\LL[(2,v_2),(w_1,w_2)]$ for every $v_2,w_1,w_2 \ge 2$. Together with Pironio's Observation~3, this conjecture was the sole remaining obstacle to classifying all Bell scenarios whose local polytopes have no non-trivial facets beyond CHSH.
+
+We resolve Pironio's Conjecture~2 unconditionally in all dimensions $v_2,w_1,w_2 \ge 2$ and establish a unified polymatroid-intersection framework governing all CHSH polytopes. First (Theorem~\ref{thm:main}), we prove that a real no-signalling behavior $P \in \NS[(2,v_2),(w_1,w_2)]$ is local if and only if two explicit polymatroid base polytopes $\BB(f_1),\BB(f_2) \subset \RR_{\ge 0}^{v_2}$ intersect, equivalently if and only if a four-layer directed network $\NN(P)$ on $v_2+w_1+w_2+2$ vertices supports a saturating $s$-$t$ flow of value $P_A(1|1)$, equivalently if and only if $P$ satisfies all $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ lifted Clauser-Horne (CHSH) inequalities. Second (Theorem~\ref{thm:facets}), we determine the exact dimension $\dim \LL[(2,v_2),(w_1,w_2)] = (v_2+1)(w_1+w_2-1)-1$, prove by explicit rational witnesses that every lifted CHSH inequality and every positivity inequality defines a distinct irredundant facet, obtain the exact facet count $(v_2+2)(w_1+w_2)+(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$, and complete Pironio's classification of all CHSH polytopes (Corollary~\ref{cor:classification}). Third (Theorem~\ref{thm:unified}), we show that the same polymatroid perspective yields a one-line Helly proof and exact facet count $2\sum_{1\le y_1<y_2\le n}(2^{w_{y_1}}-2)(2^{w_{y_2}}-2)$ for Pironio's Theorem~1, an exact flow-deficit identity $\max_{(S,T_1,T_2)}(-I(S,T_1,T_2;P))_+ = P_A(1|1)-F_{\max}(\NN(P)) \le 1/2$ with PR-box equality characterization, and a strongly polynomial membership, local-decomposition, and maximally-violated-CHSH separation oracle in $O(|V||E|^2)$ arithmetic operations. Fourth (Theorem~\ref{thm:barrier}), we construct an explicit all-$n$ ($n \ge 3$) behavior $P_n^* \in \NS[(2,n),(2,\dots,2)]$ exhibiting a sharp three-polymatroid Helly obstruction: all pairwise intersections $\BB(f_{y_1})\cap\BB(f_{y_2})$ are nonempty (so all CHSH inequalities hold), yet every triple intersection is empty and Pironio's Theorem~4 facet evaluates to $-(n-2)/n < 0$. Finally, we accompany the analytic proofs with exact rational arithmetic verification, 50-digit real-valued checks, adversarial unit tests, and a 2{,}219-line Pure-Init Lean~4.36.0 formalization (with axioms strictly contained in $\{\texttt{propext}, \texttt{Quot.sound}\}$) covering constructive Max-Flow Min-Cut, the all-dimension rational resolution of Conjecture~2, the 12-term irredundancy identity, the universal $-1/2$ lower bound, the one-dimensional Helly theorem over $\ZZ$, and the all-$n$ three-polymatroid barrier.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Bell inequalities characterize the correlations achievable by local hidden-variable (LHV) models in multiparty measurement scenarios~\cite{bell64,bellrmp}. Geometrically, for a bipartite Bell scenario $[(v_1,\dots,v_m),(w_1,\dots,w_n)]$, where Alice chooses among $m$ measurements $x \in [m] := \{1,\dots,m\}$ with $v_x \ge 2$ outcomes and Bob chooses among $n$ measurements $y \in [n]$ with $w_y \ge 2$ outcomes, the set of local behaviors forms a convex polytope $\LL[(v_1,\dots,v_m),(w_1,\dots,w_n)]$ inside the no-signalling affine subspace $\ANS$. Its defining linear inequalities are the positivity constraints $P(a,b|x,y) \ge 0$ (trivial facets) together with the tight Bell inequalities (non-trivial facets).
+
+The simplest non-trivial local polytope is $\LL[(2,2),(2,2)]$, whose unique non-trivial facet class is the Clauser-Horne-Shimony-Holt (CHSH) inequality~\cite{chsh69}, equivalently written in probability form as the Clauser-Horne (CH) inequality~\cite{CH}. By the lifting theorem of Pironio~\cite{pironio05}, any facet of a smaller local polytope can be lifted (by grouping outcomes or ignoring extra settings or parties) to a facet of every larger local polytope. In particular, liftings of the CHSH inequality appear as facets of every non-trivial local polytope.
+
+In a landmark 2014 paper~\cite{pironio14}, Pironio posed the classification problem: \emph{which local polytopes have liftings of the CHSH inequality as their only non-trivial facets?} Extending earlier results for dichotomic measurements~\cite{sli03,CG}, Pironio proved the following results (numbered verbatim as in~\cite{pironio14}):
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Theorem~1 of~\cite{pironio14}:} All non-trivial facet inequalities of $\LL[(2,2),(w_1,\dots,w_n)]$ for any $n \ge 2$ and any $w_1,\dots,w_n \ge 2$ are liftings of the CHSH inequality.
+  \item \textbf{Conjecture~2 of~\cite{pironio14}:} All non-trivial facet inequalities of $\LL[(2,v_2),(w_1,w_2)]$ for any $v_2,w_1,w_2 \ge 2$ are liftings of the CHSH inequality.
+  \item \textbf{Observation~3 of~\cite{pironio14}:} Every non-trivial Bell scenario not of the form $[(2,2),(w_1,\dots,w_n)]$ or $[(2,v_2),(w_1,w_2)]$ (up to exchanging parties and relabelling settings) admits non-trivial facets inequivalent to CHSH, because every such scenario contains at least one of four minimal non-CHSH scenarios: tripartite $[(2,2),(2,2),(2,2)]$~\cite{sli03}, $[(2,2,2),(2,2,2)]$ (Froissart inequality~\cite{froissard81}), $[(3,3),(3,3)]$ (CGLMP inequality~\cite{cglmp}), and $[(2,3),(2,2,2)]$ (Pironio's new inequality, Eq.~(5) of~\cite{pironio14}, studied as a dimension witness in~\cite{dimwit}).
+  \item \textbf{Theorem~4 of~\cite{pironio14}:} For every $n \ge 2$, the inequality
+  \begin{equation}
+  \label{eq:pironio-thm4}
+    J_n(P) := P_A(1|1) + \sum_{k=1}^{n-1} P_B(1|k) - \sum_{k=1}^{n} P(1,1|1,k) - \sum_{k=1}^{n-1} P(k,1|2,k) + \sum_{k=1}^{n-1} P(k,1|2,n) \ge 0
+  \end{equation}
+  is a facet of $\LL_n := \LL[(2,n),(2,\dots,2)]$ (reducing to CHSH at $n=2$ and to the new $[(2,3),(2,2,2)]$ facet at $n=3$).
+\end{itemize}
+Pironio verified Conjecture~2 numerically for $2 \le v_2,w_1,w_2 \le 5$ using \texttt{PORTA}~\cite{porta} and noted the heuristic evidence from~\cite{boxes} that the unique non-local extreme points of the no-signalling polytope $\NS[(2,v_2),(w_1,w_2)]$ are PR-boxes. However, Fourier-Motzkin elimination (used in~\cite{pironio14} for Theorem~1) becomes combinatorially intractable when $v_2 \ge 3$, leaving Conjecture~2 open for general $v_2,w_1,w_2 \ge 2$.
+
+\subsection{Conceptual mechanism and overview of results}
+
+Why does CHSH suffice in the two infinite families $\LL[(2,2),(w_1,\dots,w_n)]$ and $\LL[(2,v_2),(w_1,w_2)]$, yet fail in $\LL[(2,3),(2,2,2)]$? Our proof uncovers an exact combinatorial-geometric phase transition governed by \emph{polymatroid base polytope intersection}.
+
+By the Fine-Pironio reduction (Lemma~\ref{lem:fine}), a behavior $P \in \NS[(2,v_2),(w_1,\dots,w_n)]$ is local if and only if there exists a single marginal vector $q \in \RR_{\ge 0}^{v_2}$ (representing $q(a_2) = P(a_1=1,a_2)$) lying simultaneously in $n$ polymatroid base polytopes $\BB(f_1),\dots,\BB(f_n) \subset \RR_{\ge 0}^{v_2}$, one for each of Bob's settings $y \in [n]$:
+\begin{equation}
+\label{eq:polymatroid-intro}
+  f_y(S) := \sum_{b=1}^{w_y} \min\!\left(P(1,b|1,y), \sum_{a_2 \in S} P(a_2,b|2,y)\right), \qquad S \subseteq [v_2].
+\end{equation}
+This single formula explains the entire classification in Table~\ref{tab:phase}:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Two Bob settings ($n=2$, arbitrary $v_2,w_1,w_2 \ge 2$):} Testing whether $\BB(f_1) \cap \BB(f_2) \neq \emptyset$ is an instance of Edmonds' two-polymatroid intersection theorem~\cite{edmonds70}. Better still, because each $f_y$ is itself a bipartite transport capacity function, the intersection $\BB(f_1) \cap \BB(f_2) \neq \emptyset$ reduces directly, without invoking general polymatroid machinery, to a single $s$-$t$ Max-Flow Min-Cut problem on a four-layer directed network $\NN(P)$ whose $s$-$t$ cuts stand in exact bijection with the lifted Clauser-Horne expressions $I(S,T_1,T_2;P) + P_A(1|1)$. This resolves Pironio's Conjecture~2 unconditionally in all dimensions (Theorem~\ref{thm:main}).
+  \item \textbf{Two outcomes for Alice's second setting ($v_2=2$, arbitrary $n \ge 2$ and $w_y \ge 2$):} Because $q(1) + q(2) = P_A(1|1)$, each base polytope $\BB(f_y)$ is a one-dimensional closed interval $[L_y, U_y]$ for $q(1)$. By Helly's theorem on $\RR$~\cite{helly23}, $\bigcap_{y=1}^n [L_y, U_y] \neq \emptyset$ if and only if all pairwise intersections are nonempty, giving a one-line proof and exact facet enumeration for Pironio's Theorem~1 (Theorem~\ref{thm:unified}(a)).
+  \item \textbf{Three or more Bob settings and three or more outcomes ($n \ge 3, v_2 \ge 3$):} The base polytopes $\BB(f_y)$ lie in an affine hyperplane of dimension $v_2 - 1 \ge 2$, where Helly's number exceeds $2$. Pairwise nonemptiness (satisfaction of all CHSH inequalities) no longer implies global intersection. We exhibit an explicit all-$n$ family $P_n^* \in \NS[(2,n),(2,\dots,2)]$ where every pair $\BB(f_{y_1}) \cap \BB(f_{y_2})$ intersects, every triple intersection is empty, and Pironio's Theorem~4 facet~\eqref{eq:pironio-thm4} is violated by $-(n-2)/n$ (Theorem~\ref{thm:barrier}).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Polymatroid-intersection phase diagram for bipartite scenarios $[(2,v_2),(w_1,\dots,w_n)]$ ($v_2,w_y \ge 2$, $n \ge 2$).}
+\label{tab:phase}
+\footnotesize
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{3.4cm}>{\RaggedRight\arraybackslash}p{3.1cm}>{\RaggedRight\arraybackslash}p{3.2cm}>{\RaggedRight\arraybackslash}p{4.8cm}@{}}
+\toprule
+Scenario & Base polytopes $\BB(f_y)$ & Intersection criterion & Non-trivial facets \\
+\midrule
+$[(2,2),(w_1,\dots,w_n)]$ & $n$ intervals in $\RR^1$ & 1D Helly (pairwise) & CHSH only: $2\sum_{y_1<y_2}(2^{w_{y_1}}-2)(2^{w_{y_2}}-2)$ \\
+\addlinespace
+$[(2,v_2),(w_1,w_2)]$ & $2$ polymatroids in $\RR^{v_2-1}$ & 4-layer Max-Flow Min-Cut & CHSH only: $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ \\
+\addlinespace
+$[(2,v_2),(w_1,\dots,w_n)]$, $v_2,n \ge 3$ & $n \ge 3$ polymatroids in $\RR^{v_2-1}$ & Helly obstruction & Non-CHSH facets (e.g.\ $J_n(P_n^*)=-(n-2)/n$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statements of the main theorems}
+
+Throughout this paper, for a behavior $P \in \NS[(2,v_2),(w_1,w_2)]$ and subsets $S \subseteq [v_2]$, $T_1 \subseteq [w_1]$, $T_2 \subseteq [w_2]$ with complements $\barS := [v_2] \setminus S$, $\barT_1 := [w_1] \setminus T_1$, $\barT_2 := [w_2] \setminus T_2$, we write $P(A,B|x,y) := \sum_{a \in A}\sum_{b \in B} P(a,b|x,y)$ and define the lifted Clauser-Horne functional
+\begin{equation}
+\label{eq:chsh-func}
+  I(S,T_1,T_2;P) := P(1,T_1|1,1) + P(S,\barT_1|2,1) + P(\barS,\barT_2|2,2) + P(1,T_2|1,2) - P_A(1|1).
+\end{equation}
+A subset $A \subseteq [k]$ is called \emph{proper nonempty} if $\emptyset \subsetneq A \subsetneq [k]$.
+
+\begin{theorem}[Unconditional resolution of Pironio's Conjecture~2]
+\label{thm:main}
+Let $v_2, w_1, w_2 \ge 2$ be integers and let $P \in \NS[(2,v_2),(w_1,w_2)]$ be any real no-signalling behavior. The following four statements are equivalent:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+  \item $P \in \LL[(2,v_2),(w_1,w_2)]$;
+  \item the polymatroid base polytopes $\BB(f_1)$ and $\BB(f_2)$ defined by~\eqref{eq:polymatroid-intro} have nonempty intersection $\BB(f_1) \cap \BB(f_2) \neq \emptyset$;
+  \item the four-layer directed network $\NN(P)$ (Definition~\ref{def:network}) admits a feasible $s$-$t$ flow of value $F_{\max}(\NN(P)) = P_A(1|1)$;
+  \item $I(S,T_1,T_2;P) \ge 0$ for all $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ triples $(S,T_1,T_2)$ of proper nonempty subsets $S \subsetneq [v_2]$, $T_1 \subsetneq [w_1]$, and $T_2 \subsetneq [w_2]$.
+\end{enumerate}
+Moreover, every inequality $I(S,T_1,T_2;P) \ge 0$ with proper nonempty $(S,T_1,T_2)$ is a lifting of the canonical two-outcome CHSH inequality. Consequently, all non-trivial facet inequalities of $\LL[(2,v_2),(w_1,w_2)]$ are liftings of the CHSH inequality.
+\end{theorem}
+
+\begin{theorem}[Dimension, complete irredundancy, and exact facet counts]
+\label{thm:facets}
+For every $v_2, w_1, w_2 \ge 2$:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item \textup{(Exact dimension.)} The local polytope $\LL[(2,v_2),(w_1,w_2)]$ is full-dimensional in the no-signalling affine subspace $\ANS[(2,v_2),(w_1,w_2)]$, with
+  \[
+    \dim \LL[(2,v_2),(w_1,w_2)] = \dim \ANS[(2,v_2),(w_1,w_2)] = (v_2+1)(w_1+w_2-1) - 1.
+  \]
+  \item \textup{(CHSH facet irredundancy and distinctness.)} Each of the $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ lifted CHSH inequalities $I(S,T_1,T_2;P) \ge 0$ (for proper nonempty $S,T_1,T_2$) defines a distinct irredundant facet of $\LL[(2,v_2),(w_1,w_2)]$. Explicitly, setting $N := \max(v_2,w_1,w_2)$ and $\lambda := \frac{1}{2} + \frac{1}{8N}$, the strictly positive no-signalling mixture $M_\lambda = (1-\lambda)P^{\mathrm{ind}}_{S,T_1,T_2} + \lambda Q_{S,T_1,T_2}$ satisfies $I(S,T_1,T_2;M_\lambda) = -\frac{1}{8N} < 0$ while $I(S',T'_1,T'_2;M_\lambda) > \frac{1}{16N} > 0$ for every other proper nonempty triple $(S',T'_1,T'_2) \neq (S,T_1,T_2)$.
+  \item \textup{(Positivity facet irredundancy.)} Each of the $(v_2+2)(w_1+w_2)$ positivity inequalities $P(a,b|x,y) \ge 0$ defines a distinct irredundant facet of $\LL[(2,v_2),(w_1,w_2)]$.
+  \item \textup{(Exact facet count.)} The total number of facets of $\LL[(2,v_2),(w_1,w_2)]$ is
+  \[
+    F_{\mathrm{tot}}(v_2,w_1,w_2) = (v_2+2)(w_1+w_2) + (2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Combining Theorem~\ref{thm:main} with Theorem~1 and Observation~3 of~\cite{pironio14} immediately yields the complete classification sought in~\cite{pironio14}:
+
+\begin{corollary}[Complete classification of all CHSH polytopes]
+\label{cor:classification}
+A non-trivial multiparty local polytope (having at least two parties, each with at least two measurements, each measurement having at least two outcomes) has liftings of the CHSH inequality as its only non-trivial facets if and only if it is bipartite and, up to exchanging parties and permuting measurement labels, of the form $\LL[(2,2),(w_1,\dots,w_n)]$ ($n \ge 2$, $w_y \ge 2$) or $\LL[(2,v_2),(w_1,w_2)]$ ($v_2,w_1,w_2 \ge 2$).
+\end{corollary}
+
+\begin{theorem}[1D Helly, flow-deficit, $-1/2$ bound, and polynomial oracle]
+\label{thm:unified}
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item \textup{(Unified proof and exact facet count for Pironio's Theorem~1.)} For any $n \ge 2$ and $w_1,\dots,w_n \ge 2$, a behavior $P \in \NS[(2,2),(w_1,\dots,w_n)]$ is local if and only if the $n$ closed intervals $[L_y, U_y] \subset \RR$ (Section~\ref{sec:unified}) satisfy $L_{y_1} \le U_{y_2}$ for all $1 \le y_1, y_2 \le n$. The exact number of distinct irredundant non-trivial facets of $\LL[(2,2),(w_1,\dots,w_n)]$ is
+  \[
+    F_{\mathrm{nt}}\bigl((2,2),(w_1,\dots,w_n)\bigr) = 2 \sum_{1 \le y_1 < y_2 \le n} (2^{w_{y_1}}-2)(2^{w_{y_2}}-2).
+  \]
+  \item \textup{(Quantitative flow-deficit identity.)} For every $P \in \NS[(2,v_2),(w_1,w_2)]$,
+  \[
+    \max\Bigl(0,\; \max_{\substack{\emptyset \subsetneq S \subsetneq [v_2] \\ \emptyset \subsetneq T_1 \subsetneq [w_1] \\ \emptyset \subsetneq T_2 \subsetneq [w_2]}} \bigl(-I(S,T_1,T_2;P)\bigr)\Bigr) = P_A(1|1) - F_{\max}(\NN(P)).
+  \]
+  \item \textup{(Universal $-1/2$ lower bound and PR-box rigidity.)} For every $P \in \NS[(2,v_2),(w_1,w_2)]$ and every $S \subseteq [v_2]$, $T_1 \subseteq [w_1]$, $T_2 \subseteq [w_2]$,
+  \[
+    I(S,T_1,T_2;P) \ge -\frac{1}{2},
+  \]
+  with equality if and only if $S,T_1,T_2$ are proper nonempty and the coarse-grained two-outcome behavior induced by $(S,T_1,T_2)$ is the PR-box with $P_A(1|1)=P_A(S|2)=P_B(T_1|1)=P_B(T_2|2)=1/2$ and vanishing probabilities on all eight blocks contributing to $2I(S,T_1,T_2;P)+1$.
+  \item \textup{(Strongly polynomial membership, decomposition, and separation oracle.)} Given $P \in \NS[(2,v_2),(w_1,w_2)]$, the Edmonds-Karp algorithm on $\NN(P)$ ($|V|=v_2+w_1+w_2+2$, $|E|=(v_2+1)(w_1+w_2)$) decides membership $P \in \LL[(2,v_2),(w_1,w_2)]$ in $O(|V||E|^2)$ arithmetic operations (or $O(|V|^2|E|)$ via Dinic's algorithm), returning either an explicit LHV convex combination over at most $2v_2w_1w_2$ deterministic strategies (when $F_{\max}=P_A(1|1)$) or a maximally violated lifted CHSH facet $(S,T_1,T_2)$ (when $F_{\max}<P_A(1|1)$).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Sharp three-polymatroid Helly barrier for $n \ge 3$ and $v_2 \ge 3$]
+\label{thm:barrier}
+For every integer $n \ge 3$, define $P_n^* \in \NS[(2,n),(2,\dots,2)]$ by setting, for each $y \in [n]$ and $a_2 \in [n]$,
+\begin{align*}
+  P_n^*(1,1|1,y) &= \frac{1}{n}, & P_n^*(1,2|1,y) &= \frac{1}{n}, & P_n^*(2,1|1,y) &= 0, \\
+  P_n^*(2,2|1,y) &= 1 - \frac{2}{n}, & P_n^*(a_2,1|2,y) &= \frac{1}{n}\delta_{a_2,y}, & P_n^*(a_2,2|2,y) &= \frac{1}{n}(1 - \delta_{a_2,y}).
+\end{align*}
+Then:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item $P_n^*$ is a valid no-signalling probability behavior whose $y$-th polymatroid base polytope is
+  \[
+    \BB(f_y) = \left\{ q \in \RR_{\ge 0}^n : \sum_{a_2=1}^n q(a_2) = \frac{2}{n}, \quad q(y) = \frac{1}{n} \right\};
+  \]
+  \item every pairwise intersection $\BB(f_{y_1}) \cap \BB(f_{y_2})$ ($y_1 \neq y_2$) is nonempty, containing $\frac{1}{n}(e_{y_1}+e_{y_2})$, so $P_n^*$ satisfies every lifted CHSH inequality on every pair of Bob settings;
+  \item every triple intersection $\BB(f_{y_1}) \cap \BB(f_{y_2}) \cap \BB(f_{y_3})$ ($y_1,y_2,y_3$ distinct) is empty, so $P_n^* \notin \LL_n$;
+  \item Pironio's Theorem~4 facet~\eqref{eq:pironio-thm4} evaluates to $J_n(P_n^*) = -\frac{n-2}{n} < 0$.
+\end{enumerate}
+Appending zero-probability outcomes extends this barrier to every scenario $[(2,v_2),(w_1,\dots,w_n)]$ with $n \ge 3$, $v_2 \ge n$, and $w_y \ge 2$; setting $n=3$ similarly yields a barrier whenever $v_2 \ge 3$, $m \ge 3$, and $w_y \ge 2$.
+\end{theorem}
+
+The rest of the paper is organized as follows. Section~\ref{sec:prelim} establishes notation, the Collins-Gisin coordinate space, and a self-contained proof of the Fine-Pironio reduction. Section~\ref{sec:thm1} proves Theorem~\ref{thm:main}. Section~\ref{sec:thm2} proves Theorem~\ref{thm:facets} and Corollary~\ref{cor:classification}. Section~\ref{sec:unified} proves Theorem~\ref{thm:unified}. Section~\ref{sec:barrier} proves Theorem~\ref{thm:barrier}. Section~\ref{sec:verification} documents our exact rational verification, 50-digit real-valued checks, pytest suite, and Pure-Init Lean~4.36.0 formalization with an explicit scope-coverage table. Appendix~\ref{app:repro} provides a self-contained reproducibility guide.
+
+\section{Preliminaries and the Fine-Pironio Reduction}
+\label{sec:prelim}
+
+Let $[(v_1,\dots,v_m),(w_1,\dots,w_n)]$ be a bipartite Bell scenario with $m,n \ge 2$ and $v_x, w_y \ge 2$. A real table $P = \{P(a,b|x,y)\}$ indexed by $x \in [m]$, $y \in [n]$, $a \in [v_x]$, $b \in [w_y]$ lies in the \emph{no-signalling affine subspace} $\ANS$ if it satisfies normalization and marginal consistency:
+\begin{align}
+  \sum_{a=1}^{v_x} \sum_{b=1}^{w_y} P(a,b|x,y) &= 1 \qquad (\forall x \in [m],\; y \in [n]), \label{eq:norm}\\
+  \sum_{b=1}^{w_y} P(a,b|x,y) &= \sum_{b=1}^{w_{y'}} P(a,b|x,y') =: P_A(a|x) \qquad (\forall x,a,y,y'), \label{eq:nsA}\\
+  \sum_{a=1}^{v_x} P(a,b|x,y) &= \sum_{a=1}^{v_{x'}} P(a,b|x',y) =: P_B(b|y) \qquad (\forall y,b,x,x'). \label{eq:nsB}
+\end{align}
+The \emph{no-signalling polytope} is $\NS := \{P \in \ANS : P(a,b|x,y) \ge 0\ \forall a,b,x,y\}$. A deterministic strategy $(a_1,\dots,a_m,b_1,\dots,b_n) \in \prod_{x=1}^m [v_x] \times \prod_{y=1}^n [w_y]$ defines the extreme behavior $D^{(a_1,\dots,a_m,b_1,\dots,b_n)}(a,b|x,y) := \delta_{a,a_x}\delta_{b,b_y}$. The \emph{local polytope} $\LL$ is the convex hull of all deterministic behaviors; equivalently, $P \in \LL$ if and only if there exists a joint probability distribution $\mu(a_1,\dots,a_m,b_1,\dots,b_n) \ge 0$ summing to $1$ such that
+\begin{equation}
+\label{eq:joint-marg}
+  P(a,b|x,y) = \sum_{a_1,\dots,a_m} \sum_{b_1,\dots,b_n} \mu(a_1,\dots,a_m,b_1,\dots,b_n)\,\delta_{a_x,a}\,\delta_{b_y,b}
+\end{equation}
+for all $x,y,a,b$~\cite{Fine82,bellrmp}.
+
+We begin with a self-contained proof of Fine's reduction as generalized by Pironio (Lemma~5 of~\cite{pironio14}).
+
+\begin{lemma}[Fine-Pironio marginal coupling]
+\label{lem:fine}
+A behavior $P \in \NS[(v_1,\dots,v_m),(w_1,\dots,w_n)]$ is local if and only if there exist $n$ joint probability distributions $P(a_1,\dots,a_m,b|y) \ge 0$ ($y \in [n]$) and a common Alice joint distribution $P(a_1,\dots,a_m) \ge 0$ such that
+\begin{align}
+  \sum_{a_1,\dots,a_m} P(a_1,\dots,a_m,b|y)\,\delta_{a_x,a} &= P(a,b|x,y) \qquad (\forall x \in [m],\; y \in [n],\; a \in [v_x],\; b \in [w_y]), \label{eq:fp1}\\
+  \sum_{b=1}^{w_y} P(a_1,\dots,a_m,b|y) &= P(a_1,\dots,a_m) \qquad (\forall y \in [n],\; a_1,\dots,a_m). \label{eq:fp2}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+If $P \in \LL$ with joint distribution $\mu$, then setting
+\begin{align*}
+  P(a_1,\dots,a_m,b|y) &:= \sum_{b_1,\dots,b_n} \mu(a_1,\dots,a_m,b_1,\dots,b_n)\,\delta_{b_y,b}, \\
+  P(a_1,\dots,a_m) &:= \sum_{b_1,\dots,b_n} \mu(a_1,\dots,a_m,b_1,\dots,b_n)
+\end{align*}
+immediately yields nonnegative distributions satisfying~\eqref{eq:fp1} and~\eqref{eq:fp2}.
+
+Conversely, suppose $P(a_1,\dots,a_m,b|y) \ge 0$ and $P(a_1,\dots,a_m) \ge 0$ satisfy~\eqref{eq:fp1} and~\eqref{eq:fp2}. Note first that if $P(a_1,\dots,a_m) = 0$, then by~\eqref{eq:fp2} and nonnegativity we have $P(a_1,\dots,a_m,b|y) = 0$ for every $y \in [n]$ and $b \in [w_y]$. Define
+\begin{equation}
+\label{eq:fp-prod}
+  \mu(a_1,\dots,a_m,b_1,\dots,b_n) :=
+  \begin{cases}
+    \dfrac{\prod_{y=1}^n P(a_1,\dots,a_m,b_y|y)}{\bigl(P(a_1,\dots,a_m)\bigr)^{n-1}}, & \text{if } P(a_1,\dots,a_m) > 0,\\[1.0ex]
+    0, & \text{if } P(a_1,\dots,a_m) = 0.
+  \end{cases}
+\end{equation}
+Clearly $\mu \ge 0$. For any fixed $y_0 \in [n]$, $(a_1,\dots,a_m)$, and $b \in [w_{y_0}]$, summing $\mu$ over all $b_y$ with $y \neq y_0$ and holding $b_{y_0} = b$ gives: if $P(a_1,\dots,a_m) > 0$,
+\begin{align*}
+  \sum_{\substack{b_y \in [w_y] \\ y \neq y_0}} \mu(a_1,\dots,a_m,b_1,\dots,b_n)
+  &= \frac{P(a_1,\dots,a_m,b|y_0)}{\bigl(P(a_1,\dots,a_m)\bigr)^{n-1}} \prod_{y \neq y_0} \sum_{b_y=1}^{w_y} P(a_1,\dots,a_m,b_y|y) \\
+  &= P(a_1,\dots,a_m,b|y_0)
+\end{align*}
+by~\eqref{eq:fp2}, while if $P(a_1,\dots,a_m) = 0$, both sides vanish. Summing over all $a_{x'}$ ($x' \neq x$) with $a_x = a$ then recovers $P(a,b|x,y_0)$ by~\eqref{eq:fp1}, and summing over $(a,b)$ gives normalization $\sum \mu = 1$ by~\eqref{eq:norm}.
+\end{proof}
+
+\begin{remark}
+In the arXiv proof of Lemma~5 in~\cite{pironio14}, the denominator in~\eqref{eq:fp-prod} is printed with exponent $m-1$ instead of $n-1$; the correct exponent is $n-1$ (the number of Bob settings summed out is $n-1$), as verified in the proof above.
+\end{remark}
+
+Now specialize to $m = 2$ with $v_1 = 2$ and arbitrary $v_2 \ge 2$, $n \ge 2$, and $w_1,\dots,w_n \ge 2$. Because $a_1 \in \{1,2\}$ is binary, the full table $P(a_1,a_2,b|y)$ is determined solely by its $a_1 = 1$ slice
+\[
+  M^{(y)}_{a_2,b} := P(1,a_2,b|y) \qquad (a_2 \in [v_2],\; b \in [w_y]),
+\]
+because constraint~\eqref{eq:fp1} at $x=2$ forces the complementary slice to be
+\begin{equation}
+\label{eq:comp-slice}
+  P(2,a_2,b|y) = P(a_2,b|2,y) - M^{(y)}_{a_2,b}.
+\end{equation}
+
+\begin{lemma}[Binary-slice reduction]
+\label{lem:binary-slice}
+Let $P \in \NS[(2,v_2),(w_1,\dots,w_n)]$. Then $P$ is local if and only if there exist matrices $M^{(y)} \in \RR^{v_2 \times w_y}$ ($y \in [n]$) and a vector $q \in \RR^{v_2}$ satisfying:
+\begin{align}
+  0 \le M^{(y)}_{a_2,b} &\le P(a_2,b|2,y) && (\forall y \in [n],\; a_2 \in [v_2],\; b \in [w_y]), \label{eq:bs-box}\\
+  \sum_{a_2=1}^{v_2} M^{(y)}_{a_2,b} &= P(1,b|1,y) && (\forall y \in [n],\; b \in [w_y]), \label{eq:bs-col}\\
+  \sum_{b=1}^{w_y} M^{(y)}_{a_2,b} &= q(a_2) && (\forall y \in [n],\; a_2 \in [v_2]). \label{eq:bs-row}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+If $P(a_1,a_2,b|y)$ and $P(a_1,a_2)$ satisfy Lemma~\ref{lem:fine}, then $M^{(y)}_{a_2,b} := P(1,a_2,b|y)$ and $q(a_2) := P(1,a_2)$ immediately satisfy~\eqref{eq:bs-box} through~\eqref{eq:bs-row}, because $P(2,a_2,b|y) = P(a_2,b|2,y) - M^{(y)}_{a_2,b} \ge 0$.
+
+Conversely, given $M^{(y)}$ and $q$ satisfying~\eqref{eq:bs-box} through~\eqref{eq:bs-row}, set $P(1,a_2,b|y) := M^{(y)}_{a_2,b}$, $P(2,a_2,b|y) := P(a_2,b|2,y) - M^{(y)}_{a_2,b}$, $P(1,a_2) := q(a_2)$, and $P(2,a_2) := P_A(a_2|2) - q(a_2)$. By~\eqref{eq:bs-box}, $P(1,a_2,b|y) \ge 0$ and $P(2,a_2,b|y) \ge 0$. Let us check~\eqref{eq:fp1} and~\eqref{eq:fp2}:
+\begin{itemize}[leftmargin=1.8em]
+  \item At $x=2$: $P(1,a_2,b|y) + P(2,a_2,b|y) = P(a_2,b|2,y)$ identically.
+  \item At $x=1, a=1$: $\sum_{a_2} P(1,a_2,b|y) = P(1,b|1,y)$ by~\eqref{eq:bs-col}.
+  \item At $x=1, a=2$: using~\eqref{eq:nsB} and~\eqref{eq:bs-col},
+  \[
+    \sum_{a_2=1}^{v_2} P(2,a_2,b|y) = \sum_{a_2=1}^{v_2} P(a_2,b|2,y) - P(1,b|1,y) = P_B(b|y) - P(1,b|1,y) = P(2,b|1,y).
+  \]
+  \item For~\eqref{eq:fp2} at $a_1=1$: $\sum_{b=1}^{w_y} P(1,a_2,b|y) = q(a_2) = P(1,a_2)$ by~\eqref{eq:bs-row}.
+  \item For~\eqref{eq:fp2} at $a_1=2$: using~\eqref{eq:nsA} and~\eqref{eq:bs-row},
+  \[
+    \sum_{b=1}^{w_y} P(2,a_2,b|y) = \sum_{b=1}^{w_y} P(a_2,b|2,y) - q(a_2) = P_A(a_2|2) - q(a_2) = P(2,a_2) \ge 0,
+  \]
+  which is independent of $y$.
+\end{itemize}
+Thus Lemma~\ref{lem:fine} implies $P \in \LL[(2,v_2),(w_1,\dots,w_n)]$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:main}: Four-Layer Network and Polymatroid Intersection}
+\label{sec:thm1}
+
+We first characterize the set of row-sum vectors $q \in \RR^{v_2}$ achievable for a single setting $y \in [n]$ in Lemma~\ref{lem:binary-slice}.
+
+\begin{proposition}[Single-setting polymatroid base polytope]
+\label{prop:polymatroid}
+Fix $P \in \NS[(2,v_2),(w_1,\dots,w_n)]$ and $y \in [n]$. Define $f_y : 2^{[v_2]} \to \RR_{\ge 0}$ by~\eqref{eq:polymatroid-intro}. Then:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item $f_y$ is normalized ($f_y(\emptyset)=0$), monotone ($S \subseteq S' \implies f_y(S) \le f_y(S')$), and submodular:
+  \[
+    f_y(S \cup T) + f_y(S \cap T) \le f_y(S) + f_y(T) \qquad (\forall S, T \subseteq [v_2]),
+  \]
+  with total rank $f_y([v_2]) = P_A(1|1)$.
+  \item A vector $q \in \RR^{v_2}$ admits a matrix $M^{(y)} \in \RR^{v_2 \times w_y}$ satisfying~\eqref{eq:bs-box} through~\eqref{eq:bs-row} if and only if $q$ belongs to the polymatroid base polytope
+  \[
+    \BB(f_y) := \left\{ q \in \RR_{\ge 0}^{v_2} : \sum_{a_2=1}^{v_2} q(a_2) = P_A(1|1) \text{ and } \sum_{a_2 \in S} q(a_2) \le f_y(S)\ \forall S \subseteq [v_2] \right\}.
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) Clearly $f_y(\emptyset) = 0$ and $f_y$ is monotone since $P(a_2,b|2,y) \ge 0$. For any $c,x,u,v \ge 0$, the concavity of $t \mapsto \min(c,t)$ yields $\min(c, x+u+v) + \min(c, x) \le \min(c, x+u) + \min(c, x+v)$ (as $\min(c,x+u+v) - \min(c,x+u) \le \min(c,x+v) - \min(c,x)$ by checking the ordering of $c$ relative to $x \le x+u, x+v \le x+u+v$). Applying this to each $b \in [w_y]$ with $c = P(1,b|1,y)$, $x = P(S \cap T, b|2,y)$, $u = P(S \setminus T, b|2,y)$, and $v = P(T \setminus S, b|2,y)$, and summing over $b \in [w_y]$, gives submodularity. For $S = [v_2]$, no-signalling~\eqref{eq:nsB} gives $\sum_{a_2=1}^{v_2} P(a_2,b|2,y) = P_B(b|y) = P(1,b|1,y) + P(2,b|1,y) \ge P(1,b|1,y)$, so $f_y([v_2]) = \sum_{b=1}^{w_y} P(1,b|1,y) = P_A(1|1)$.
+
+(b) Given $q \in \RR_{\ge 0}^{v_2}$ with $\sum_{a_2} q(a_2) = P_A(1|1)$, consider the bipartite flow network with source $s_0$, sink $t_0$, left vertices $[w_y]$, right vertices $[v_2]$, and directed edge capacities $c(s_0,b) = P(1,b|1,y)$, $c(b,a_2) = P(a_2,b|2,y)$, and $c(a_2,t_0) = q(a_2)$. A matrix $M^{(y)}$ satisfies~\eqref{eq:bs-box} through~\eqref{eq:bs-row} if and only if $f(b,a_2) = M^{(y)}_{a_2,b}$ extends to a feasible $s_0$-$t_0$ flow of value $P_A(1|1)$ (saturating both all edges out of $s_0$ and all edges into $t_0$). By the real-capacity Max-Flow Min-Cut theorem (Section~\ref{sec:maxflow}), this exists if and only if every $s_0$-$t_0$ cut $(U, \overline{U})$ has capacity at least $P_A(1|1)$. Writing $T := \{b \in [w_y] : b \notin U\}$ and $S := \{a_2 \in [v_2] : a_2 \notin U\}$, the cut capacity is
+\[
+  \sum_{b \in T} P(1,b|1,y) + \sum_{b \notin T} \sum_{a_2 \in S} P(a_2,b|2,y) + \sum_{a_2 \notin S} q(a_2).
+\]
+Minimizing over $T \subseteq [w_y]$ for fixed $S$ chooses, for each $b$, the smaller of $P(1,b|1,y)$ and $\sum_{a_2 \in S} P(a_2,b|2,y)$, yielding exactly $f_y(S) + P_A(1|1) - \sum_{a_2 \in S} q(a_2)$. Thus every cut has capacity $\ge P_A(1|1)$ if and only if $\sum_{a_2 \in S} q(a_2) \le f_y(S)$ for all $S \subseteq [v_2]$.
+\end{proof}
+
+\subsection{The four-layer network \texorpdfstring{$\NN(P)$}{N(P)} and real-capacity Max-Flow Min-Cut}
+\label{sec:maxflow}
+
+Now specialize to $n = 2$, i.e.\ the scenario $[(2,v_2),(w_1,w_2)]$ of Pironio's Conjecture~2.
+
+\begin{definition}[Four-layer flow network $\NN(P)$]
+\label{def:network}
+Given $P \in \NS[(2,v_2),(w_1,w_2)]$, define the directed capacitated network $\NN(P) = (V, E, c, s, t)$ as follows:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Vertices:} $V := \{s\} \sqcup B_1 \sqcup A_2 \sqcup B_2 \sqcup \{t\}$, where $B_1 = \{b_1^{(1)},\dots,b_1^{(w_1)}\}$, $A_2 = \{a_2^{(1)},\dots,a_2^{(v_2)}\}$, and $B_2 = \{b_2^{(1)},\dots,b_2^{(w_2)}\}$, so $|V| = v_2 + w_1 + w_2 + 2$.
+  \item \textbf{Directed edges and capacities:}
+  \begin{align*}
+    s &\longrightarrow b_1 \in B_1 &&\text{with capacity } c(s, b_1) = P(1,b_1|1,1),\\
+    b_1 &\longrightarrow a_2 \in A_2 &&\text{with capacity } c(b_1, a_2) = P(a_2,b_1|2,1),\\
+    a_2 &\longrightarrow b_2 \in B_2 &&\text{with capacity } c(a_2, b_2) = P(a_2,b_2|2,2),\\
+    b_2 &\longrightarrow t &&\text{with capacity } c(b_2, t) = P(1,b_2|1,2),
+  \end{align*}
+  so $|E| = w_1 + v_2 w_1 + v_2 w_2 + w_2 = (v_2+1)(w_1+w_2)$.
+\end{itemize}
+\end{definition}
+
+Recall that for any finite directed network $G = (V,E,c,s,t)$ with arbitrary nonnegative \emph{real} capacities $c : E \to \RR_{\ge 0}$, the Max-Flow Min-Cut theorem states that the maximum feasible $s$-$t$ flow value $F_{\max}(G)$ equals the minimum $s$-$t$ cut capacity $\min_{s \in U,\; t \notin U} c(U, \overline{U})$. Crucially, unlike generic Ford-Fulkerson augmentation (which can fail to terminate on irrational capacities), the shortest-augmenting-path algorithm of Edmonds and Karp~\cite{edmondskarp72} terminates in at most $|V||E|/2$ augmentations for \emph{arbitrary real} nonnegative capacities (equivalently, strong linear programming duality plus total unimodularity of the vertex-edge incidence matrix yields the same equality over $\RR$~\cite{Schrijver89}).
+
+\begin{lemma}[Exact bijection between saturating flows and local couplings]
+\label{lem:flow-bijection}
+For every $P \in \NS[(2,v_2),(w_1,w_2)]$, $F_{\max}(\NN(P)) \le P_A(1|1)$, and there is an exact bijection between feasible $s$-$t$ flows $f$ in $\NN(P)$ of value $P_A(1|1)$ and pairs of matrices $(M^{(1)}, M^{(2)})$ satisfying~\eqref{eq:bs-box} through~\eqref{eq:bs-row} for $n=2$, given by
+\[
+  M^{(1)}_{a_2,b_1} = f(b_1, a_2), \qquad M^{(2)}_{a_2,b_2} = f(a_2, b_2).
+\]
+\end{lemma}
+
+\begin{proof}
+The source cut $U = \{s\}$ has capacity $\sum_{b_1=1}^{w_1} P(1,b_1|1,1) = P_A(1|1)$, so weak duality implies $F_{\max}(\NN(P)) \le P_A(1|1)$.
+
+Given a feasible flow $f$ of value $P_A(1|1)$, since $\sum_{b_1} f(s,b_1) = P_A(1|1) = \sum_{b_1} c(s,b_1)$ and $f(s,b_1) \le c(s,b_1)$ for each $b_1$, every source edge is saturated: $f(s,b_1) = P(1,b_1|1,1)$. Similarly, the sink cut $V \setminus \{t\}$ has capacity $\sum_{b_2=1}^{w_2} P(1,b_2|1,2) = P_A(1|1)$ by no-signalling~\eqref{eq:nsA}, so every sink edge is saturated: $f(b_2,t) = P(1,b_2|1,2)$. Setting $M^{(1)}_{a_2,b_1} := f(b_1,a_2)$ and $M^{(2)}_{a_2,b_2} := f(a_2,b_2)$:
+\begin{itemize}[leftmargin=1.8em]
+  \item capacity bounds $0 \le f(e) \le c(e)$ give~\eqref{eq:bs-box};
+  \item flow conservation at $b_1 \in B_1$ gives $\sum_{a_2} M^{(1)}_{a_2,b_1} = f(s,b_1) = P(1,b_1|1,1)$, and flow conservation at $b_2 \in B_2$ gives $\sum_{a_2} M^{(2)}_{a_2,b_2} = f(b_2,t) = P(1,b_2|1,2)$, verifying~\eqref{eq:bs-col};
+  \item flow conservation at $a_2 \in A_2$ gives $\sum_{b_1} M^{(1)}_{a_2,b_1} = \sum_{b_2} M^{(2)}_{a_2,b_2} =: q(a_2)$, verifying~\eqref{eq:bs-row}.
+\end{itemize}
+Conversely, given $(M^{(1)}, M^{(2)})$ satisfying~\eqref{eq:bs-box} through~\eqref{eq:bs-row}, setting $f(s,b_1) = P(1,b_1|1,1)$, $f(b_1,a_2) = M^{(1)}_{a_2,b_1}$, $f(a_2,b_2) = M^{(2)}_{a_2,b_2}$, and $f(b_2,t) = P(1,b_2|1,2)$ defines a feasible flow of value $P_A(1|1)$.
+\end{proof}
+
+\begin{lemma}[Exact cut-to-CHSH identity and boundary triviality]
+\label{lem:cut-chsh}
+Let $P \in \NS[(2,v_2),(w_1,w_2)]$.
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item Every $s$-$t$ cut $U \subset V$ ($s \in U$, $t \notin U$) corresponds bijectively to the subset triple
+  \[
+    T_1 := \{b_1 \in [w_1] : b_1 \notin U\}, \qquad S := \{a_2 \in [v_2] : a_2 \notin U\}, \qquad T_2 := \{b_2 \in [w_2] : b_2 \in U\},
+  \]
+  and its cut capacity satisfies the exact identity
+  \begin{equation}
+  \label{eq:cut-chsh}
+    c(U, \overline{U}) = I(S,T_1,T_2;P) + P_A(1|1).
+  \end{equation}
+  \item If any one of $S \subseteq [v_2]$, $T_1 \subseteq [w_1]$, or $T_2 \subseteq [w_2]$ is empty or full (not proper nonempty), then $I(S,T_1,T_2;P) \ge 0$ holds identically for every $P \in \NS[(2,v_2),(w_1,w_2)]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Since $\NN(P)$ has edges only between consecutive layers $s \to B_1 \to A_2 \to B_2 \to t$, the edges leaving $U$ and entering $\overline{U}$ are precisely:
+\begin{itemize}[leftmargin=1.8em]
+  \item $(s,b_1)$ with $b_1 \notin U$ (i.e.\ $b_1 \in T_1$), contributing $P(1,T_1|1,1)$;
+  \item $(b_1,a_2)$ with $b_1 \in U$ and $a_2 \notin U$ (i.e.\ $b_1 \in \barT_1$, $a_2 \in S$), contributing $P(S,\barT_1|2,1)$;
+  \item $(a_2,b_2)$ with $a_2 \in U$ and $b_2 \notin U$ (i.e.\ $a_2 \in \barS$, $b_2 \in \barT_2$), contributing $P(\barS,\barT_2|2,2)$;
+  \item $(b_2,t)$ with $b_2 \in U$ (i.e.\ $b_2 \in T_2$), contributing $P(1,T_2|1,2)$.
+\end{itemize}
+Summing these four contributions equals $I(S,T_1,T_2;P) + P_A(1|1)$ by~\eqref{eq:chsh-func}.
+
+(b) We verify all six boundary cases directly from no-signalling and nonnegativity of $P$:
+\begin{itemize}[leftmargin=1.8em]
+  \item $S = \emptyset$: $P(\barS,\barT_2|2,2) = P_B(\barT_2|2) = P(1,\barT_2|1,2) + P(2,\barT_2|1,2)$, so $I = P(1,T_1|1,1) + P(2,\barT_2|1,2) \ge 0$ because $P(1,\barT_2|1,2) + P(1,T_2|1,2) = P_A(1|1)$.
+  \item $S = [v_2]$: $P(S,\barT_1|2,1) = P_B(\barT_1|1) = P(1,\barT_1|1,1) + P(2,\barT_1|1,1)$, so $I = P(2,\barT_1|1,1) + P(1,T_2|1,2) \ge 0$.
+  \item $T_1 = [w_1]$: $P(1,T_1|1,1) = P_A(1|1)$, so $I = P(S,\barT_1|2,1) + P(\barS,\barT_2|2,2) + P(1,T_2|1,2) \ge 0$.
+  \item $T_2 = [w_2]$: $P(1,T_2|1,2) = P_A(1|1)$, so $I = P(1,T_1|1,1) + P(S,\barT_1|2,1) + P(\barS,\barT_2|2,2) \ge 0$.
+  \item $T_1 = \emptyset$: using~\eqref{eq:nsA}, $P(S,[w_1]|2,1) = P_A(S|2) = P(S,T_2|2,2) + P(S,\barT_2|2,2)$, whence $P(S,[w_1]|2,1) + P(\barS,\barT_2|2,2) = P(S,T_2|2,2) + P_B(\barT_2|2) = P(S,T_2|2,2) + P(1,\barT_2|1,2) + P(2,\barT_2|1,2)$, so $I = P(S,T_2|2,2) + P(2,\barT_2|1,2) \ge 0$.
+  \item $T_2 = \emptyset$: symmetrically, $P(\barS,[w_2]|2,2) = P_A(\barS|2) = P(\barS,T_1|2,1) + P(\barS,\barT_1|2,1)$, whence $I = P(\barS,T_1|2,1) + P(2,\barT_1|1,1) \ge 0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+(i)$\Leftrightarrow$(ii) follows immediately from Lemma~\ref{lem:binary-slice} and Proposition~\ref{prop:polymatroid}(b): $P \in \LL$ iff there exists $q \in \RR^{v_2}$ admitting matrices $M^{(1)}, M^{(2)}$, which holds iff $q \in \BB(f_1) \cap \BB(f_2)$.
+
+(i)$\Leftrightarrow$(iii) follows immediately from Lemma~\ref{lem:binary-slice} and Lemma~\ref{lem:flow-bijection}.
+
+(iii)$\Leftrightarrow$(iv): By the real-capacity Max-Flow Min-Cut theorem on $\NN(P)$, $F_{\max}(\NN(P)) = P_A(1|1)$ holds if and only if $c(U,\overline{U}) \ge P_A(1|1)$ for every $s$-$t$ cut $U$. By Lemma~\ref{lem:cut-chsh}(a), this is equivalent to $I(S,T_1,T_2;P) \ge 0$ for all $S \subseteq [v_2]$, $T_1 \subseteq [w_1]$, $T_2 \subseteq [w_2]$. By Lemma~\ref{lem:cut-chsh}(b), every triple where any subset is empty or full automatically satisfies $I(S,T_1,T_2;P) \ge 0$, leaving exactly the $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ proper nonempty triples.
+
+Finally, for any proper nonempty triple $(S,T_1,T_2)$, define the binary coarse-graining map $\tilde{P} \in \NS[(2,2),(2,2)]$ by grouping outcomes of Alice's second setting into $(S,\barS)$, Bob's first setting into $(T_1,\barT_1)$, and Bob's second setting into $(T_2,\barT_2)$:
+\[
+  \tilde{P}(\tilde{a},\tilde{b}|x,y) := P(A_x(\tilde{a}), B_y(\tilde{b})|x,y) \qquad (\tilde{a},\tilde{b} \in \{0,1\}),
+\]
+where $A_1(0)=\{1\}$, $A_1(1)=\{2\}$, $A_2(0)=S$, $A_2(1)=\barS$, $B_1(0)=T_1$, $B_1(1)=\barT_1$, $B_2(0)=T_2$, $B_2(1)=\barT_2$. Then
+\[
+  I(S,T_1,T_2;P) = \tilde{P}(0,0|1,1) + \tilde{P}(0,1|2,1) + \tilde{P}(1,1|2,2) + \tilde{P}(0,0|1,2) - \tilde{P}_A(0|1) \ge 0,
+\]
+which is the canonical two-outcome Clauser-Horne inequality~\cite{CH}. Writing $A_x := 1 - 2\tilde{a}_x \in \{\pm 1\}$ and $B_y := 1 - 2\tilde{b}_y \in \{\pm 1\}$, substituting $\tilde{P}(\tilde{a},\tilde{b}|x,y) = \frac{1}{4}\langle (1 + (-1)^{\tilde{a}} A_x)(1 + (-1)^{\tilde{b}} B_y)\rangle$ and using no-signalling gives the exact identity
+\[
+  I(S,T_1,T_2;P) = \frac{1}{4}\bigl(2 + \langle A_1 B_1\rangle + \langle A_1 B_2\rangle - \langle A_2 B_1\rangle + \langle A_2 B_2\rangle\bigr) \ge 0,
+\]
+i.e.\ $-\langle A_1 B_1\rangle - \langle A_1 B_2\rangle + \langle A_2 B_1\rangle - \langle A_2 B_2\rangle \le 2$, which is the canonical CHSH inequality~\cite{chsh69}. Thus every $I(S,T_1,T_2;P) \ge 0$ is an outcome-grouping lifting of CHSH in the sense of~\cite{pironio05,pironio14}. Since the finite system $\{P(a,b|x,y) \ge 0\} \cup \{I(S,T_1,T_2;P) \ge 0\}$ is a complete H-representation of $\LL[(2,v_2),(w_1,w_2)]$ inside $\ANS$, every facet inequality of $\LL[(2,v_2),(w_1,w_2)]$ is positively proportional (modulo $\ANS$) to either a positivity inequality or a lifted CHSH inequality.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:facets}: Dimension and Complete Irredundancy}
+\label{sec:thm2}
+
+\subsection{Exact dimension via Collins-Gisin coordinates}
+
+\begin{proof}[Proof of Theorem~\ref{thm:facets}(a)]
+Every table $P \in \ANS[(2,v_2),(w_1,w_2)]$ is uniquely and freely determined by the Collins-Gisin coordinate vector~\cite{CG}
+\begin{align*}
+  \xi(P) := \Bigl(&P_A(1|1),\; \bigl(P_A(a_2|2)\bigr)_{a_2 < v_2},\; \bigl(P_B(b_y|y)\bigr)_{y \in \{1,2\},\, b_y < w_y},\\
+  &\bigl(P(1,b_y|1,y)\bigr)_{y \in \{1,2\},\, b_y < w_y},\; \bigl(P(a_2,b_y|2,y)\bigr)_{y \in \{1,2\},\, a_2 < v_2,\, b_y < w_y}\Bigr).
+\end{align*}
+Indeed, for each block $(x,y)$, the omitted last row and last column probabilities are uniquely determined as affine functions of $\xi(P)$ via~\eqref{eq:norm}, \eqref{eq:nsA}, and~\eqref{eq:nsB}, and conversely every real vector $\xi$ produces a table in $\ANS$. Counting the components of $\xi(P)$ gives
+\begin{align*}
+  \dim \ANS &= 1 + (v_2 - 1) + 2(w_1 - 1) + 2(w_2 - 1) + (v_2 - 1)(w_1 - 1) + (v_2 - 1)(w_2 - 1)\\
+  &= v_2 + (v_2 + 1)(w_1 + w_2 - 2) = (v_2 + 1)(w_1 + w_2 - 1) - 1.
+\end{align*}
+To see that $\LL[(2,v_2),(w_1,w_2)]$ is full-dimensional in $\ANS$, consider the base deterministic strategy $d_0 := (a_1=2, a_2=v_2, b_1=w_1, b_2=w_2)$, which maps to $\xi(D^{d_0}) = 0$. Now consider the single-flip and pair-flip deterministic strategies relative to $d_0$:
+\begin{itemize}[leftmargin=1.8em]
+  \item changing only $a_1$ to $1$ yields the standard basis vector $e_{P_A(1|1)}$;
+  \item changing only $a_2$ to $\bar{a} < v_2$ yields $e_{P_A(\bar{a}|2)}$;
+  \item changing only $b_y$ to $\bar{b} < w_y$ yields $e_{P_B(\bar{b}|y)}$;
+  \item changing $(a_1, b_y)$ to $(1, \bar{b})$ yields $e_{P_A(1|1)} + e_{P_B(\bar{b}|y)} + e_{P(1,\bar{b}|1,y)}$;
+  \item changing $(a_2, b_y)$ to $(\bar{a}, \bar{b})$ yields $e_{P_A(\bar{a}|2)} + e_{P_B(\bar{b}|y)} + e_{P(\bar{a},\bar{b}|2,y)}$.
+\end{itemize}
+This triangular family of $(v_2+1)(w_1+w_2-1)-1$ nonzero deterministic vectors is linearly independent over $\RR$, so the affine hull of $\LL[(2,v_2),(w_1,w_2)]$ equals $\ANS$, proving $\dim \LL = (v_2+1)(w_1+w_2-1)-1$.
+\end{proof}
+
+\subsection{Irredundancy and distinctness of all lifted CHSH facets}
+
+Recall that for a full-dimensional polytope $\LL = \{P \in \ANS : \ell_j(P) \ge 0,\; j \in J\}$, an inequality $\ell_{j_0}(P) \ge 0$ defines a distinct irredundant facet if and only if there exists a point $P^* \in \ANS$ such that $\ell_{j_0}(P^*) < 0$ while $\ell_j(P^*) > 0$ for every $j \in J \setminus \{j_0\}$ (indeed, the open segment joining $P^*$ to any strictly interior point of $\LL$ meets $\{\ell_{j_0} = 0\}$ in a relative-interior point of the face $\{\ell_{j_0} = 0\} \cap \LL$, which therefore has dimension $\dim \LL - 1$ and cannot coincide with any other face $\{\ell_j = 0\} \cap \LL$).
+
+\begin{proof}[Proof of Theorem~\ref{thm:facets}(b)]
+Fix any proper nonempty triple $(S,T_1,T_2)$ in $[v_2] \times [w_1] \times [w_2]$ and let $N := \max(v_2, w_1, w_2) \ge 2$. Define the uniform-block embedded PR-box $Q = Q_{S,T_1,T_2} \in \NS[(2,v_2),(w_1,w_2)]$ by assigning mass $1/2$ uniformly across each of the following two active blocks per $(x,y)$:
+\begin{align*}
+  Q(1,b_1|1,1) &= \frac{\ind_{b_1 \in \barT_1}}{2|\barT_1|}, &
+  Q(2,b_1|1,1) &= \frac{\ind_{b_1 \in T_1}}{2|T_1|}, \\
+  Q(1,b_2|1,2) &= \frac{\ind_{b_2 \in \barT_2}}{2|\barT_2|}, &
+  Q(2,b_2|1,2) &= \frac{\ind_{b_2 \in T_2}}{2|T_2|}, \\
+  Q(a_2,b_1|2,1) &= \frac{\ind_{a_2 \in S}\,\ind_{b_1 \in T_1}}{2|S|\,|T_1|} + \frac{\ind_{a_2 \in \barS}\,\ind_{b_1 \in \barT_1}}{2|\barS|\,|\barT_1|}, \\
+  Q(a_2,b_2|2,2) &= \frac{\ind_{a_2 \in S}\,\ind_{b_2 \in \barT_2}}{2|S|\,|\barT_2|} + \frac{\ind_{a_2 \in \barS}\,\ind_{b_2 \in T_2}}{2|\barS|\,|T_2|}.
+\end{align*}
+Direct summation confirms that $Q \in \NS[(2,v_2),(w_1,w_2)]$ with uniform-block marginals $Q_A(1|1) = Q_A(2|1) = 1/2$, $Q_A(a_2|2) = \frac{\ind_{a_2 \in S}}{2|S|} + \frac{\ind_{a_2 \in \barS}}{2|\barS|}$, and $Q_B(b_y|y) = \frac{\ind_{b_y \in T_y}}{2|T_y|} + \frac{\ind_{b_y \in \barT_y}}{2|\barT_y|}$. Let $P^{\mathrm{ind}} := P^{\mathrm{ind}}_{S,T_1,T_2}$ be the product distribution with the exact same marginals, $P^{\mathrm{ind}}(a,b|x,y) := Q_A(a|x)\,Q_B(b|y)$, which is strictly positive on every entry and local (hence in $\NS$). For $\lambda \in [0,1)$, set
+\[
+  M_\lambda := (1 - \lambda) P^{\mathrm{ind}} + \lambda Q \in \NS[(2,v_2),(w_1,w_2)].
+\]
+Every entry of $M_\lambda$ is strictly positive because $1 - \lambda > 0$, $P^{\mathrm{ind}} > 0$, and $Q \ge 0$.
+
+Now let $(S',T'_1,T'_2)$ be any proper nonempty triple in $[v_2] \times [w_1] \times [w_2]$, and introduce the six normalized deviation coordinates in $[0,1]$:
+\begin{align*}
+  u &:= 1 - \frac{|S' \cap S|}{|S|}, & b &:= \frac{|S' \cap \barS|}{|\barS|}, &
+  v_1 &:= 1 - \frac{|T'_1 \cap T_1|}{|T_1|}, \\
+  d_1 &:= \frac{|T'_1 \cap \barT_1|}{|\barT_1|}, &
+  v_2 &:= 1 - \frac{|T'_2 \cap T_2|}{|T_2|}, & d_2 &:= \frac{|T'_2 \cap \barT_2|}{|\barT_2|}.
+\end{align*}
+Observe that $(S',T'_1,T'_2) = (S,T_1,T_2)$ if and only if $(u,b,v_1,d_1,v_2,d_2) = (0,0,0,0,0,0)$. Evaluating each term of~\eqref{eq:chsh-func} on $Q$ gives
+\begin{align*}
+  Q(1,T'_1|1,1) &= \frac{d_1}{2}, &
+  Q(1,T'_2|1,2) &= \frac{d_2}{2}, \\
+  Q(S',\barT'_1|2,1) &= \frac{(1-u)v_1 + b(1-d_1)}{2}, &
+  Q(\barS',\barT'_2|2,2) &= \frac{(1-b)v_2 + u(1-d_2)}{2},
+\end{align*}
+so that
+\begin{equation}
+\label{eq:IQ}
+  4\,I(S',T'_1,T'_2;Q) = 2(u + b + v_1 + d_1 + v_2 + d_2) - 2(u v_1 + u d_2 + b d_1 + b v_2) - 2.
+\end{equation}
+Similarly, evaluating~\eqref{eq:chsh-func} on $P^{\mathrm{ind}}$ gives
+\begin{align*}
+  P^{\mathrm{ind}}(1,T'_1|1,1) &= \frac{1-v_1+d_1}{4}, &
+  P^{\mathrm{ind}}(1,T'_2|1,2) &= \frac{1-v_2+d_2}{4}, \\
+  P^{\mathrm{ind}}(S',\barT'_1|2,1) &= \frac{(1-u+b)(1+v_1-d_1)}{4}, &
+  P^{\mathrm{ind}}(\barS',\barT'_2|2,2) &= \frac{(1+u-b)(1+v_2-d_2)}{4},
+\end{align*}
+which simplifies identically to
+\begin{equation}
+\label{eq:IPind}
+  4\,I(S',T'_1,T'_2;P^{\mathrm{ind}}) = 2 + (b - u)(v_1 - d_1 - v_2 + d_2).
+\end{equation}
+Adding~\eqref{eq:IQ} and~\eqref{eq:IPind} gives the exact 12-term nonnegative polynomial identity at $\lambda = 1/2$:
+\begin{align}
+  \Phi(u,b,v_1,d_1,v_2,d_2) &:= 8\,I(S',T'_1,T'_2;M_{1/2}) = 4\,I(S',T'_1,T'_2;P^{\mathrm{ind}}) + 4\,I(S',T'_1,T'_2;Q) \notag\\
+  &= 2(u + b + v_1 + d_1 + v_2 + d_2) - 3(u v_1 + u d_2 + b d_1 + b v_2) \notag\\
+  &\quad + (u d_1 + u v_2 + b v_1 + b d_2) \notag\\
+  &= u(1-v_1) + u(1-d_2) + 2v_1(1-u) + 2d_2(1-u) \notag\\
+  &\quad + b(1-d_1) + b(1-v_2) + 2d_1(1-b) + 2v_2(1-b) \notag\\
+  &\quad + u d_1 + u v_2 + b v_1 + b d_2. \label{eq:12term}
+\end{align}
+Notice that every one of the 12 summands in~\eqref{eq:12term} is nonnegative on $[0,1]^6$.
+
+Let $\delta := \frac{1}{N-1}$. Because $S, \barS, T_1, \barT_1, T_2, \barT_2$ each have cardinality at most $N-1$, every nonzero coordinate among $(u,b,v_1,d_1,v_2,d_2)$ is at least $\delta$, and every coordinate strictly less than $1$ is at most $1 - \delta$. Assume $(S',T'_1,T'_2) \neq (S,T_1,T_2)$, and distinguish three exhaustive cases:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Case 1: $0 < u < 1$.} Then $\delta \le u \le 1 - \delta$, so $u(1-v_1) + 2v_1(1-u) \ge \min(u, 2(1-u)) \ge \delta$ and $u(1-d_2) + 2d_2(1-u) \ge \min(u, 2(1-u)) \ge \delta$. Summing these two nonnegative pairs yields $\Phi \ge 2\delta$.
+  \item \textbf{Case 2: $0 < b < 1$.} Symmetrically, $[b(1-d_1) + 2d_1(1-b)] + [b(1-v_2) + 2v_2(1-b)] \ge 2\min(b, 2(1-b)) \ge 2\delta$.
+  \item \textbf{Case 3: $u, b \in \{0,1\}$.} Since $S'$ is proper nonempty, $(u,b) \neq (1,0)$ (which gives $S'=\emptyset$) and $(u,b) \neq (0,1)$ (which gives $S'=[v_2]$). Thus either:
+  \begin{itemize}[leftmargin=1.4em]
+    \item $u = b = 0$: then $(S',T'_1,T'_2) \neq (S,T_1,T_2)$ forces at least one of $v_1,d_1,v_2,d_2$ to be $\ge \delta$, so $\Phi = 2(v_1+d_1+v_2+d_2) \ge 2\delta$; or
+    \item $u = b = 1$: then $\Phi = (1-v_1) + (1-d_2) + (1-d_1) + (1-v_2) + d_1 + v_2 + v_1 + d_2 = 4 \ge 2\delta$ (as $N \ge 2 \implies \delta \le 1$).
+  \end{itemize}
+\end{itemize}
+Hence, in every case, $I(S',T'_1,T'_2;M_{1/2}) = \Phi / 8 \ge \frac{\delta}{4} = \frac{1}{4(N-1)}$.
+
+Now set $\lambda := \frac{1}{2} + \frac{1}{8N} \in (0,1)$. At the target triple $(S,T_1,T_2)$, we have $I(P^{\mathrm{ind}}) = \frac{1}{2}$ and $I(Q) = -\frac{1}{2}$, so
+\[
+  I(S,T_1,T_2;M_\lambda) = (1-\lambda)\frac{1}{2} + \lambda\left(-\frac{1}{2}\right) = \frac{1}{2} - \lambda = -\frac{1}{8N} < 0.
+\]
+For every other proper nonempty triple $(S',T'_1,T'_2) \neq (S,T_1,T_2)$, we have $I(S',T'_1,T'_2;Q) \ge -\frac{1}{2}$ (proved independently of Theorem~\ref{thm:facets} in Theorem~\ref{thm:unified}(c) below) and $I(S',T'_1,T'_2;P^{\mathrm{ind}}) = \frac{1}{2} + \frac{1}{4}(b-u)(v_1-d_1-v_2+d_2) \le 1$ since $|b-u| \le 1$ and $|v_1-d_1-v_2+d_2| \le 2$. Therefore $I(Q) - I(P^{\mathrm{ind}}) \ge -\frac{3}{2}$, and
+\begin{align*}
+  I(S',T'_1,T'_2;M_\lambda) &= I(S',T'_1,T'_2;M_{1/2}) + \frac{1}{8N}\bigl(I(Q) - I(P^{\mathrm{ind}})\bigr) \\
+  &\ge \frac{1}{4(N-1)} - \frac{3}{16N} = \frac{N+3}{16N(N-1)} > \frac{1}{16N} > 0.
+\end{align*}
+Because $M_\lambda \in \ANS$ has strictly positive entries everywhere, violates $I(S,T_1,T_2;\cdot) \ge 0$, and strictly satisfies all other lifted CHSH inequalities, each of the $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$ lifted CHSH inequalities defines a distinct irredundant facet of $\LL[(2,v_2),(w_1,w_2)]$.
+\end{proof}
+
+\subsection{Irredundancy of all positivity facets and exact facet count}
+
+\begin{proof}[Proof of Theorem~\ref{thm:facets}(c), (d), and Corollary~\ref{cor:classification}]
+Fix any probability entry $(a_0,b_0|x_0,y_0)$ (with $v_1 := 2$), and let $\mathcal{D}_0$ be the set of all deterministic strategies $(a_1,a_2,b_1,b_2) \in [2]\times[v_2]\times[w_1]\times[w_2]$ that do \emph{not} satisfy $(a_{x_0}=a_0 \land b_{y_0}=b_0)$. Its cardinality is
+\[
+  M := |\mathcal{D}_0| = 2v_2 w_1 w_2 \left(1 - \frac{1}{v_{x_0} w_{y_0}}\right) \ge 12.
+\]
+Define the local behavior $U_0 := \frac{1}{M}\sum_{d \in \mathcal{D}_0} D^d \in \LL$. Clearly $U_0(a_0,b_0|x_0,y_0) = 0$. For any other entry $(a,b|x,y) \neq (a_0,b_0|x_0,y_0)$:
+\begin{itemize}[leftmargin=1.8em]
+  \item if $(x,y)=(x_0,y_0)$, then every strategy with $a_{x_0}=a, b_{y_0}=b$ lies in $\mathcal{D}_0$;
+  \item if $x=x_0, y \neq y_0$, choosing $b_{y_0} \neq b_0$ (at least $w_{y_0}-1 \ge 1$ choices) yields at least one strategy in $\mathcal{D}_0$ hitting $(a,b|x,y)$;
+  \item if $x \neq x_0, y = y_0$, choosing $a_{x_0} \neq a_0$ (at least $v_{x_0}-1 \ge 1$ choices) yields at least one strategy in $\mathcal{D}_0$ hitting $(a,b|x,y)$;
+  \item if $x \neq x_0, y \neq y_0$, the variables $(a_x,b_y)$ and $(a_{x_0},b_{y_0})$ are disjoint, so $(v_{x_0}w_{y_0}-1) \ge 3$ strategies in $\mathcal{D}_0$ hit $(a,b|x,y)$.
+\end{itemize}
+Thus $U_0(a,b|x,y) \ge \frac{1}{M}$ for every $(a,b|x,y) \neq (a_0,b_0|x_0,y_0)$.
+
+Next, fix any proper nonempty CHSH triple $(S,T_1,T_2)$. Every deterministic strategy $d = (a_1,a_2,b_1,b_2)$ projects to one of $2^4 = 16$ binary block-types $(\alpha_1,\alpha_2,\beta_1,\beta_2) := (\ind_{a_1=1}, \ind_{a_2 \in S}, \ind_{b_1 \in T_1}, \ind_{b_2 \in T_2}) \in \{0,1\}^4$, and each of the $16$ block-types is realized by at least one strategy because $S,T_1,T_2$ are proper nonempty. Direct evaluation of $I(S,T_1,T_2;D^d) = \alpha_1\beta_1 + \alpha_2(1-\beta_1) + (1-\alpha_2)(1-\beta_2) + \alpha_1\beta_2 - \alpha_1$ on $\{0,1\}^4$ shows:
+\begin{itemize}[leftmargin=1.8em]
+  \item for $\alpha_1 = 0$, $I = \alpha_2(1-\beta_1) + (1-\alpha_2)(1-\beta_2)$, which equals $1$ on $4$ types and $0$ on $4$ types;
+  \item for $\alpha_1 = 1$, $I = \alpha_2\beta_2 + (1-\alpha_2)\beta_1$, which equals $1$ on $4$ types and $0$ on $4$ types.
+\end{itemize}
+Hence exactly $8$ of the $16$ block-types satisfy $I(S,T_1,T_2;D^d) = 1$, and all others satisfy $I = 0$. The single forbidden condition $(a_{x_0}=a_0 \land b_{y_0}=b_0)$ lies inside one binary quadrant of $(\alpha_{x_0},\beta_{y_0}) \in \{0,1\}^2$, which contains at most $4$ of the $16$ block-types. Every block-type outside that quadrant survives completely in $\mathcal{D}_0$, so at least $8 - 4 = 4$ strategies in $\mathcal{D}_0$ achieve $I = 1$, giving
+\[
+  I(S,T_1,T_2;U_0) \ge \frac{4}{M}.
+\]
+
+Choose any $a_1 \in [v_{x_0}] \setminus \{a_0\}$ and $b_1 \in [w_{y_0}] \setminus \{b_0\}$, and define the perturbation $\Delta$ supported solely on block $(x_0,y_0)$ by
+\[
+  \Delta(a_0,b_0|x_0,y_0) = \Delta(a_1,b_1|x_0,y_0) = -\frac{1}{2M}, \qquad
+  \Delta(a_0,b_1|x_0,y_0) = \Delta(a_1,b_0|x_0,y_0) = +\frac{1}{2M},
+\]
+and $\Delta = 0$ elsewhere. Every row sum and column sum of $\Delta$ is $0$, so $P^{\mathrm{pos}} := U_0 + \Delta \in \ANS$. Clearly $P^{\mathrm{pos}}(a_0,b_0|x_0,y_0) = -\frac{1}{2M} < 0$, while every other entry satisfies $P^{\mathrm{pos}}(a,b|x,y) \ge \frac{1}{M} - \frac{1}{2M} = \frac{1}{2M} > 0$. Moreover, since $\Delta$ leaves all marginals (including $P_A(1|1)$) unchanged and $I(S,T_1,T_2;\cdot)$ sums over a single Cartesian rectangle $R_A \times R_B$ inside block $(x_0,y_0)$ with coefficient $+1$, the sum of $\Delta$ over any rectangle $R_A \times R_B$ is at least $-\frac{1}{2M}$ (in fact, trivially at least $-\frac{1}{M}$ from the two negative entries), so
+\[
+  I(S,T_1,T_2;P^{\mathrm{pos}}) \ge \frac{4}{M} - \frac{1}{M} = \frac{3}{M} > 0
+\]
+for every proper nonempty triple $(S,T_1,T_2)$. Thus $P^{\mathrm{pos}}$ violates only $P(a_0,b_0|x_0,y_0) \ge 0$, proving part~(c).
+
+Part~(d) follows immediately from Theorem~\ref{thm:main} and parts~(b) and~(c), since the number of positivity constraints is $(2 + v_2)(w_1 + w_2)$ and the number of proper nonempty CHSH triples is $(2^{v_2}-2)(2^{w_1}-2)(2^{w_2}-2)$.
+
+Finally, Corollary~\ref{cor:classification} combines Theorem~\ref{thm:main} with Theorem~1 and Observation~3 of~\cite{pironio14}.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:unified}: 1D Helly, Flow-Deficit Identity, Universal \texorpdfstring{$-1/2$}{-1/2} Bound, and Polynomial Oracle}
+\label{sec:unified}
+
+\begin{proof}[Proof of Theorem~\ref{thm:unified}]
+\textbf{(a) Unified 1D Helly proof and exact facet count for Pironio's Theorem~1.}
+Let $P \in \NS[(2,2),(w_1,\dots,w_n)]$ ($n \ge 2$, $w_y \ge 2$). By Lemma~\ref{lem:binary-slice} and Proposition~\ref{prop:polymatroid}(b), $P \in \LL[(2,2),(w_1,\dots,w_n)]$ if and only if there exists $q = (q(1), q(2)) \in \RR_{\ge 0}^2$ with $q(1) + q(2) = P_A(1|1)$ lying in $\bigcap_{y=1}^n \BB(f_y)$. Substituting $q(2) = P_A(1|1) - q(1)$, the constraints $q \in \BB(f_y)$ reduce to the single closed real interval
+\[
+  q(1) \in [L_y, U_y], \qquad L_y := \max\bigl(0,\; P_A(1|1) - f_y(\{2\})\bigr), \quad U_y := \min\bigl(P_A(1|1),\; f_y(\{1\})\bigr).
+\]
+Notice that by submodularity and monotonicity of $f_y$, $0 \le f_y(\{1\}) \le P_A(1|1)$ and $0 \le f_y(\{2\}) \le P_A(1|1)$, so in fact $L_y = P_A(1|1) - f_y(\{2\})$ and $U_y = f_y(\{1\})$, and $L_y \le U_y$ holds automatically for every $y$ because $f_y(\{1\}) + f_y(\{2\}) \ge f_y(\{1,2\}) = P_A(1|1)$. By Helly's theorem on $\RR$~\cite{helly23}, $\bigcap_{y=1}^n [L_y, U_y] \neq \emptyset$ if and only if $\max_y L_y \le \min_{y'} U_{y'}$, i.e.\ $L_{y_1} \le U_{y_2}$ for all $y_1 \neq y_2$. Writing out $f_y(\{a_2\}) = \min_{T_y \subseteq [w_y]} \bigl(P(1,T_y|1,y) + P(a_2,\barT_y|2,y)\bigr)$, the inequality $L_{y_2} \le U_{y_1}$ is identically
+\begin{align*}
+  I_{y_1,y_2}(\{1\}, T_{y_1}, T_{y_2}; P) &:= P(1,T_{y_1}|1,y_1) + P(1,\barT_{y_1}|2,y_1) \\
+  &\quad + P(2,\barT_{y_2}|2,y_2) + P(1,T_{y_2}|1,y_2) - P_A(1|1) \ge 0,
+\end{align*}
+and $L_{y_1} \le U_{y_2}$ is identically $I_{y_1,y_2}(\{2\}, T_{y_1}, T_{y_2}; P) \ge 0$. By Lemma~\ref{lem:cut-chsh}(b), empty or full $T_{y_1}, T_{y_2}$ are redundant, leaving exactly $2 \sum_{1 \le y_1 < y_2 \le n} (2^{w_{y_1}}-2)(2^{w_{y_2}}-2)$ proper lifted CHSH inequalities.
+
+To prove that every single one of these inequalities defines a distinct irredundant facet of $\LL[(2,2),(w_1,\dots,w_n)]$, observe first that $\LL[(2,2),(w_1,\dots,w_n)]$ is full-dimensional in $\ANS[(2,2),(w_1,\dots,w_n)]$ by the exact same triangular Collins-Gisin deterministic basis construction used in Theorem~\ref{thm:facets}(a). Now fix a target pair $y_1 < y_2$, $S \in \{\{1\},\{2\}\}$, and proper nonempty $T_{y_1} \subsetneq [w_{y_1}]$, $T_{y_2} \subsetneq [w_{y_2}]$. On the pair $\{y_1, y_2\}$, take the witness $M_\lambda$ of Theorem~\ref{thm:facets}(b) (with $N = \max(2, w_{y_1}, w_{y_2})$ and $\lambda = \frac{1}{2} + \frac{1}{8N}$, which has uniform Alice marginals $P_A(a|x) = 1/2$). For every remaining setting $y' \notin \{y_1, y_2\}$, assign the strictly positive independent uniform distribution $M_\lambda(a,b|x,y') := \frac{1}{2w_{y'}}$. Then $M_\lambda \in \NS[(2,2),(w_1,\dots,w_n)]$ has strictly positive entries everywhere, violates the target inequality by $-\frac{1}{8N} < 0$, strictly satisfies all other proper CHSH inequalities on $\{y_1, y_2\}$ by $> \frac{1}{16N} > 0$, and on any pair involving an unused setting $y' \notin \{y_1, y_2\}$ we have $P(1,T'_{y'}|1,y') + P(a,\barT'_{y'}|2,y') = \frac{|T'_{y'}|}{2w_{y'}} + \frac{w_{y'}-|T'_{y'}|}{2w_{y'}} = \frac{1}{2} = P_A(1|1)$, so the remaining two positive terms from the other setting make the CHSH value strictly positive ($\ge \frac{1-\lambda}{2} > 0$ if the other setting is in $\{y_1,y_2\}$, and $= \frac{1}{2} > 0$ if both settings are outside $\{y_1,y_2\}$). This establishes the exact non-trivial facet count.
+
+\medskip
+\noindent\textbf{(b) Quantitative flow-deficit identity.}
+By real-capacity Max-Flow Min-Cut and Lemma~\ref{lem:cut-chsh}(a),
+\[
+  F_{\max}(\NN(P)) = \min_{S \subseteq [v_2],\; T_1 \subseteq [w_1],\; T_2 \subseteq [w_2]} \bigl(I(S,T_1,T_2;P) + P_A(1|1)\bigr).
+\]
+Rearranging gives $P_A(1|1) - F_{\max}(\NN(P)) = \max_{S,T_1,T_2} (-I(S,T_1,T_2;P))$. Because boundary triples satisfy $I \ge 0$ (Lemma~\ref{lem:cut-chsh}(b)) and the trivial cut $U = \{s\}$ achieves $I([v_2],[w_1],\emptyset;P) = 0$, taking the maximum over all triples equals $\max\bigl(0, \max_{\text{proper } (S,T_1,T_2)} (-I(S,T_1,T_2;P))\bigr)$.
+
+\medskip
+\noindent\textbf{(c) Universal $-1/2$ lower bound and PR-box rigidity.}
+For any $P \in \NS[(2,v_2),(w_1,w_2)]$ and any $S \subseteq [v_2]$, $T_1 \subseteq [w_1]$, $T_2 \subseteq [w_2]$, we decompose $2I(S,T_1,T_2;P) + 1 = (I + P_A(1|1)) + (I + 1 - P_A(1|1))$. The first bracket is manifestly the nonnegative four-term sum
+\[
+  I(S,T_1,T_2;P) + P_A(1|1) = P(1,T_1|1,1) + P(S,\barT_1|2,1) + P(\barS,\barT_2|2,2) + P(1,T_2|1,2) \ge 0.
+\]
+For the second bracket, using $P(1,T_1|1,1) - P_A(1|1) = -P(1,\barT_1|1,1)$, $P(1,T_2|1,2) - P_A(1|1) = -P(1,\barT_2|1,2)$, and the no-signalling normalization identity $1 = P_A(S|2) + P_A(\barS|2) = P(S,T_2|2,2) + P(S,\barT_2|2,2) + P(\barS,T_1|2,1) + P(\barS,\barT_1|2,1)$, we obtain
+\begin{align*}
+  I(S,T_1,T_2;P) + 1 - P_A(1|1)
+  &= \bigl(P_B(\barT_1|1) - P(1,\barT_1|1,1)\bigr) + \bigl(P_B(\barT_2|2) - P(1,\barT_2|1,2)\bigr) \\
+  &\quad + P(\barS,T_1|2,1) + P(S,T_2|2,2) \\
+  &= P(2,\barT_1|1,1) + P(\barS,T_1|2,1) + P(S,T_2|2,2) + P(2,\barT_2|1,2) \ge 0.
+\end{align*}
+Adding the two brackets yields $2I(S,T_1,T_2;P) + 1 \ge 0$, i.e.\ $I(S,T_1,T_2;P) \ge -1/2$. Equality holds if and only if all eight block probabilities vanish simultaneously. By Lemma~\ref{lem:cut-chsh}(b), $(S,T_1,T_2)$ must be proper nonempty; moreover, the vanishing of those eight blocks forces the four remaining block probabilities $P(1,\barT_1|1,1)$, $P(2,T_1|1,1)$, $P(1,\barT_2|1,2)$, $P(2,T_2|1,2)$, $P(S,T_1|2,1)$, $P(\barS,\barT_1|2,1)$, $P(S,\barT_2|2,2)$, and $P(\barS,T_2|2,2)$ to satisfy $P_A(1|1) = P_B(\barT_1|1) = P_A(\barS|2) = P_B(T_2|2) = P_A(2|1) = 1/2$, characterizing the coarse-grained PR-box~\cite{pr94}.
+
+\medskip
+\noindent\textbf{(d) Strongly polynomial oracle.}
+Construct $\NN(P)$ in $O(|E|) = O(v_2(w_1+w_2))$ operations and execute the Edmonds-Karp algorithm~\cite{edmondskarp72} in $O(|V||E|^2)$ arithmetic operations (or Dinic's algorithm~\cite{dinic70} in $O(|V|^2|E|)$ operations), yielding a maximum flow $f$ and minimum cut $U$ (the vertices reachable from $s$ in the residual graph of $f$).
+\begin{itemize}[leftmargin=1.8em]
+  \item If $F_{\max}(\NN(P)) = P_A(1|1)$, Lemma~\ref{lem:flow-bijection} extracts $(M^{(1)},M^{(2)})$, Lemma~\ref{lem:binary-slice} extracts $P(a_1,a_2,b|y)$ and $P(a_1,a_2)$, and~\eqref{eq:fp-prod} directly outputs an explicit LHV convex combination over the at most $2v_2 w_1 w_2$ deterministic strategies in $O(v_2 w_1 w_2)$ operations.
+  \item If $F_{\max}(\NN(P)) < P_A(1|1)$, Lemma~\ref{lem:cut-chsh} converts the minimum cut $U$ into a proper nonempty triple $(S,T_1,T_2)$ attaining $-I(S,T_1,T_2;P) = P_A(1|1) - F_{\max}(\NN(P)) > 0$, which by part~(b) is a maximally violated lifted CHSH facet. \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:barrier}: Sharp Three-Polymatroid Helly Obstruction}
+\label{sec:barrier}
+
+\begin{proof}[Proof of Theorem~\ref{thm:barrier}]
+Fix $n \ge 3$ and consider the behavior $P_n^*$ defined in Theorem~\ref{thm:barrier}.
+
+\textbf{(a)} All entries of $P_n^*$ are nonnegative (since $1 - \frac{2}{n} \ge \frac{1}{3} > 0$). Let us check normalization and no-signalling:
+\begin{itemize}[leftmargin=1.8em]
+  \item For $x=1$ and any $y \in [n]$: $P_A(1|1) = \frac{1}{n} + \frac{1}{n} = \frac{2}{n}$ and $P_A(2|1) = 0 + (1 - \frac{2}{n}) = 1 - \frac{2}{n}$, summing to $1$ independently of $y$.
+  \item For $x=2$ and any $a_2, y \in [n]$: $P_A(a_2|2) = \frac{1}{n}\delta_{a_2,y} + \frac{1}{n}(1-\delta_{a_2,y}) = \frac{1}{n}$, summing over $a_2 \in [n]$ to $1$ independently of $y$.
+  \item For $y \in [n]$ and $b=1$: at $x=1$, $P(1,1|1,y)+P(2,1|1,y) = \frac{1}{n} + 0 = \frac{1}{n}$; at $x=2$, $\sum_{a_2=1}^n \frac{1}{n}\delta_{a_2,y} = \frac{1}{n} = P_B(1|y)$.
+  \item For $y \in [n]$ and $b=2$: at $x=1$, $\frac{1}{n} + (1-\frac{2}{n}) = 1 - \frac{1}{n}$; at $x=2$, $\sum_{a_2=1}^n \frac{1}{n}(1-\delta_{a_2,y}) = \frac{n-1}{n} = 1 - \frac{1}{n} = P_B(2|y)$.
+\end{itemize}
+Thus $P_n^* \in \NS[(2,n),(2,\dots,2)]$. Now compute $f_y(S)$ from~\eqref{eq:polymatroid-intro} for any $S \subseteq [n]$:
+\[
+  f_y(S) = \min\!\left(\frac{1}{n},\; \frac{\ind_{y \in S}}{n}\right) + \min\!\left(\frac{1}{n},\; \frac{|S \setminus \{y\}|}{n}\right) = \frac{1}{n}\ind_{y \in S} + \frac{1}{n}\ind_{|S \setminus \{y\}| \ge 1}.
+\]
+In particular, $f_y([n]) = \frac{2}{n}$, $f_y(\{y\}) = \frac{1}{n}$, and $f_y([n] \setminus \{y\}) = \frac{1}{n}$. Hence any $q \in \BB(f_y)$ satisfies $q \ge 0$, $\sum_{a_2=1}^n q(a_2) = \frac{2}{n}$, $q(y) \le \frac{1}{n}$, and $\sum_{a_2 \neq y} q(a_2) \le \frac{1}{n}$, which forces $q(y) = \frac{1}{n}$. Conversely, if $q \in \RR_{\ge 0}^n$ satisfies $\sum_{a_2=1}^n q(a_2) = \frac{2}{n}$ and $q(y) = \frac{1}{n}$, then $\sum_{a_2 \neq y} q(a_2) = \frac{1}{n}$, so for every $S \subseteq [n]$: if $S = \emptyset$ then $0 = f_y(\emptyset)$; if $\emptyset \neq S \subseteq [n]\setminus\{y\}$ then $\sum_{a_2 \in S} q(a_2) \le \frac{1}{n} = f_y(S)$; if $S = \{y\}$ then $q(y) = \frac{1}{n} = f_y(\{y\})$; and if $y \in S$ with $|S| \ge 2$ then $\sum_{a_2 \in S} q(a_2) \le \frac{2}{n} = f_y(S)$. Thus $\BB(f_y) = \{q \in \RR_{\ge 0}^n : \sum q = 2/n,\; q(y) = 1/n\}$.
+
+\textbf{(b)} For any $y_1 \neq y_2$, the vector $q = \frac{1}{n}(e_{y_1} + e_{y_2})$ lies in $\BB(f_{y_1}) \cap \BB(f_{y_2})$. By Theorem~\ref{thm:main}, the restriction of $P_n^*$ to the two-setting scenario $\{y_1, y_2\}$ is local, so $P_n^*$ satisfies every lifted CHSH inequality on every pair of Bob settings.
+
+\textbf{(c)} For any three distinct $y_1,y_2,y_3 \in [n]$, any $q \in \BB(f_{y_1}) \cap \BB(f_{y_2}) \cap \BB(f_{y_3})$ would satisfy $q(y_1) = q(y_2) = q(y_3) = \frac{1}{n}$, giving $\sum_{a_2=1}^n q(a_2) \ge q(y_1) + q(y_2) + q(y_3) = \frac{3}{n} > \frac{2}{n}$, a contradiction. Thus $\bigcap_{y=1}^n \BB(f_y) = \emptyset$, and Lemma~\ref{lem:binary-slice} together with Proposition~\ref{prop:polymatroid}(b) yields $P_n^* \notin \LL_n$.
+
+\textbf{(d)} Evaluating~\eqref{eq:pironio-thm4} directly on $P_n^*$ gives $P_A(1|1) = \frac{2}{n}$, $P_B(1|k) = \frac{1}{n}$ ($k=1,\dots,n-1$), $P(1,1|1,k) = \frac{1}{n}$ ($k=1,\dots,n$), $P(k,1|2,k) = \frac{1}{n}$ ($k=1,\dots,n-1$), and $P(k,1|2,n) = 0$ ($k=1,\dots,n-1$, since $k \neq n$). Therefore
+\[
+  J_n(P_n^*) = \frac{2}{n} + \frac{n-1}{n} - \frac{n}{n} - \frac{n-1}{n} + 0 = -\frac{n-2}{n} < 0.
+\]
+Finally, appending zero-probability outcomes to Alice's second measurement or Bob's measurements preserves no-signalling, all polymatroid inequalities, pairwise CHSH satisfaction, and the exact violation $-(n-2)/n$ (and for arbitrary $m \ge 3$ Bob settings and $v_2 \ge 3$ Alice outcomes, padding $P_3^*$ by duplicating setting $y=3$ for $y=4,\dots,m$ yields a behavior satisfying all pairwise CHSH inequalities while violating $J_3$ by $-1/3$).
+\end{proof}
+
+\section{Computational Verification and Pure-Init Lean~4.36.0 Formalization}
+\label{sec:verification}
+
+To provide independent machine-checked assurance alongside our analytic proofs, we built a four-layer verification suite available in the companion MIT-licensed repository (\url{https://github.com/lluiseriksson/all-chsh-polytopes}). Table~\ref{tab:coverage} specifies the exact mathematical scope verified by each layer, strictly distinguishing exact rational checks, 50-digit real-valued numerical checks, and formal machine-checked proofs over $\ZZ$/$\mathbb{N}$ in Lean~4.36.0.
+
+\begin{table}[t]
+\centering
+\caption{Exact scope coverage of the four computational and formal verification layers. Real-capacity Edmonds-Karp duality (Theorem~\ref{thm:main} over $\RR$), affine dimension over $\RR$ (Theorem~\ref{thm:facets}(a)), and continuous real inequalities (Theorems~\ref{thm:facets}(b), \ref{thm:facets}(c), and~\ref{thm:unified}(a) over $\RR$) are proved analytically in Sections~\ref{sec:prelim} through~\ref{sec:barrier}.}
+\label{tab:coverage}
+\footnotesize
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{3.6cm}>{\RaggedRight\arraybackslash}p{3.1cm}>{\RaggedRight\arraybackslash}p{8.0cm}@{}}
+\toprule
+Artifact & Arithmetic / Kernel & Exact scope verified \\
+\midrule
+\texttt{verify/}\newline\texttt{verify\_zero\_float.py}\newline(583 lines) & Exact $\QQ$ (\texttt{Fraction}); AST zero-float gate \texttt{(0,0,0)} &
+Exact $\QQ$ four-layer max-flow $\leftrightarrow$ LHV $\leftrightarrow$ CHSH deficit on 42 behaviors across 7 scenarios up to $[(2,5),(4,3)]$; exact $\QQ$ Gaussian elimination ranks confirming $\dim \LL = (v_2+1)(w_1+w_2-1)-1$ and $\dim F = \dim \LL - 1$ across 5 scenarios; exact $\QQ$ evaluation of $M_{\frac{1}{2}+\frac{1}{8N}}$ and $P^{\mathrm{pos}}$; exact $\QQ$ 1D Helly interval check (Theorem~\ref{thm:unified}(a)); exact $\QQ$ check of $P_n^*$ ($n=3,\dots,8$) with $J_n(P_n^*)=-(n-2)/n$. \\
+\addlinespace
+\texttt{verify/hp\_check.py}\newline(176 lines) & 50-digit \texttt{mpmath} (\texttt{mp.dps = 65}, tol.\ $10^{-50}$) &
+Real-valued irrational Edmonds-Karp max-flow and flow-deficit checks on irrational-marginal mixtures with $\lambda \in \{\sqrt{2}-1, 1/\sqrt{2}, \pi/4, (\sqrt{5}-1)/2\}$ across $[(2,3),(3,3)]$ and $[(2,4),(3,4)]$, plus exact Tsirelson CHSH violation $(\sqrt{2}-1)/2 = 0.2071067811\dots$ to 50 digits. \\
+\addlinespace
+\texttt{tests/test\_all.py}\newline(74 lines) & \texttt{pytest -W error} (9 tests) &
+Automated regression of all exact $\QQ$ and 50-digit checks plus 3 adversarial negative controls: non-NS table rejected; dropping any single CHSH facet admits a non-local behavior; pairwise CHSH satisfaction fails to imply locality in $[(2,3),(2,2,2)]$. \\
+\addlinespace
+\texttt{lean/}\newline\texttt{AllChshPolytopes.lean}\newline(2{,}219 lines) & Lean~4.36.0 Pure-Init\newline(\texttt{-DwarningAsError}\newline\texttt{=true}) &
+All-dimension formal proofs (zero Mathlib, zero \texttt{sorry}, \texttt{admit}, or \texttt{native\_decide}; standard axioms strictly $\subseteq \{\texttt{propext}, \texttt{Quot.sound}\}$, zero \texttt{Classical.choice}): constructive Ford-Fulkerson Max-Flow Min-Cut on arbitrary finite $\mathbb{N}$-capacitated networks; complementary coupling validity; boundary cut nonnegativity; exact 4-layer cut-to-CHSH identity; all-dimension equivalence $\texttt{LocalCoupling}\, P \leftrightarrow \forall \text{ proper } (S,T_1,T_2),\, I(S,T_1,T_2;P) \ge 0$ for arbitrary integer-scaled rational no-signalling behaviors; universal 12-term irredundancy identity~\eqref{eq:12term} over $\ZZ$; universal $-1/2$ lower bound $2I + D \ge 0$; 1D Helly interval theorem over $\ZZ$; all-$n$ ($n \ge 3$) three-polymatroid Helly barrier. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Highlights of the Pure-Init Lean~4.36.0 formalization}
+
+The Lean~4.36.0 module \texttt{lean/AllChshPolytopes.lean} builds from Lean's core \texttt{Init} library alone (zero external dependencies) under \texttt{-DwarningAsError=true} and proves nine named theorems:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \texttt{constructive\_max\_flow\_min\_cut}: constructive Ford-Fulkerson Max-Flow Min-Cut via breadth-first residual reachability, simple augmenting path extraction, flow conservation, and fuel induction on the initial source cut capacity for arbitrary finite $\mathbb{N}$-capacitated directed networks.
+  \item \texttt{localCoupling\_complementary}: verifies that every valid $a_1=1$ coupling $(M^{(1)},M^{(2)})$ induces a valid nonnegative complementary $a_1=2$ coupling respecting no-signalling.
+  \item \texttt{boundary\_chsh\_nonneg}: proves $I(S,T_1,T_2;P) \ge 0$ for all six boundary cut classes.
+  \item \texttt{fourLayer\_cutCap\_eq\_chsh}: proves the exact algebraic identity~\eqref{eq:cut-chsh} for all $v_2,w_1,w_2 \in \mathbb{N}$.
+  \item \texttt{pironio\_conjecture2\_all\_dim}: proves that \texttt{Nonempty (LocalCoupling P)} holds if and only if $0 \le \texttt{chshExpr P S T1 T2}$ for all proper nonempty $(S,T_1,T_2)$, for all dimensions $v_2,w_1,w_2$ and all integer-scaled rational no-signalling behaviors $P$.
+  \item \texttt{chsh\_irredundancy\_12term\_identity}: proves the universal 12-term identity~\eqref{eq:12term} (scaled by $L^2$ over $\ZZ$).
+  \item \texttt{chsh\_universal\_lower\_bound}: proves $0 \le 2\,\texttt{chshExpr P S T1 T2} + D$ for all $v_2,w_1,w_2$ and all subsets $S,T_1,T_2$.
+  \item \texttt{helly\_1d\_intervals}: proves the one-dimensional Helly interval theorem over $\ZZ$ for arbitrary $n \ge 1$.
+  \item \texttt{three\_polymatroid\_helly\_barrier}: proves for every $n \ge 3$ that pairwise intersections of the barrier base polytopes are nonempty, triple intersections are empty, and the scaled Pironio Theorem~4 facet equals $-(n-2)$.
+\end{enumerate}
+Executing \texttt{\#print axioms} on all nine theorems confirms that every single theorem depends strictly on Lean's standard axioms $\{\texttt{propext}, \texttt{Quot.sound}\}$ (with neither \texttt{Classical.choice}, nor \texttt{sorryAx}, nor \texttt{Lean.ofReduceBool}).
+
+\appendix
+
+\section{Self-Contained Reproducibility Guide}
+\label{app:repro}
+
+All verification scripts, unit tests, Lean~4.36.0 source files, and continuous integration workflows are archived at \url{https://github.com/lluiseriksson/all-chsh-polytopes} under the MIT license.
+
+\subsection{Repository layout}
+\begin{itemize}[leftmargin=1.8em]
+  \item \texttt{verify/verify\_zero\_float.py}: AST zero-float gate (\texttt{(0,0,0)}) and exact $\QQ$ verification of Theorems~\ref{thm:main} through~\ref{thm:barrier}.
+  \item \texttt{verify/hp\_check.py}: 50-digit \texttt{mpmath} real-valued irrational Edmonds-Karp and Tsirelson flow-deficit checks.
+  \item \texttt{tests/test\_all.py}: \texttt{pytest} suite (9 tests including 3 adversarial negative controls).
+  \item \texttt{lean/lean-toolchain}, \texttt{lean/lakefile.lean}, \texttt{lean/AllChshPolytopes.lean}: Pure-Init Lean~4.36.0 formalization (\texttt{-DwarningAsError=true}).
+  \item \texttt{paper/main.tex}: LaTeX source of this manuscript.
+  \item \texttt{.github/workflows/ci.yml}: automated GitHub Actions pipeline verifying all four computational and formal layers on every commit.
+\end{itemize}
+
+\subsection{Exact reproduction commands}
+With Python~3.12+ (\texttt{mpmath}, \texttt{pytest}) and Lean~4.36.0 (\texttt{leanprover/lean4:v4.36.0}) installed, run:
+{\footnotesize
+\begin{verbatim}
+python verify/verify_zero_float.py  # ZERO_FLOAT_ALL_PASS, AST (0,0,0)
+python verify/hp_check.py           # HP_ALL_PASS (50-digit mpmath)
+pytest -W error -v                  # 9 passed
+cd lean && lake build               # 0 errors/warnings; axioms <= {propext, Quot.sound}
+\end{verbatim}
+}
+
+\begin{thebibliography}{99}
+
+\bibitem{boxes}
+J.~Barrett, N.~Linden, S.~Massar, S.~Pironio, S.~Popescu, and D.~Roberts.
+\newblock Nonlocal correlations as an information-theoretic resource.
+\newblock {\em Phys.\ Rev.\ A}, 71:022101, 2005.
+
+\bibitem{bell64}
+J.~S.~Bell.
+\newblock On the Einstein Podolsky Rosen paradox.
+\newblock {\em Physics}, 1:195-200, 1964.
+
+\bibitem{dimwit}
+N.~Brunner, S.~Pironio, A.~Ac\'in, N.~Gisin, A.~A.~M\'ethot, and V.~Scarani.
+\newblock Testing the dimension of Hilbert spaces.
+\newblock {\em Phys.\ Rev.\ Lett.}, 100:210503, 2008.
+
+\bibitem{bellrmp}
+N.~Brunner, D.~Cavalcanti, S.~Pironio, V.~Scarani, and S.~Wehner.
+\newblock Bell nonlocality.
+\newblock {\em Rev.\ Mod.\ Phys.}, 86:419-478, 2014.
+
+\bibitem{porta}
+T.~Christof and A.~L\"obel.
+\newblock \texttt{PORTA}: Polyhedron Representation Transformation Algorithm, 1997.
+
+\bibitem{CH}
+J.~F.~Clauser and M.~A.~Horne.
+\newblock Experimental consequences of objective local theories.
+\newblock {\em Phys.\ Rev.\ D}, 10:526-535, 1974.
+
+\bibitem{chsh69}
+J.~F.~Clauser, M.~A.~Horne, A.~Shimony, and R.~A.~Holt.
+\newblock Proposed experiment to test local hidden-variable theories.
+\newblock {\em Phys.\ Rev.\ Lett.}, 23:880-884, 1969.
+
+\bibitem{CG}
+D.~Collins and N.~Gisin.
+\newblock A relevant two qubit Bell inequality inequivalent to the CHSH inequality.
+\newblock {\em J.\ Phys.\ A: Math.\ Gen.}, 37:1775-1787, 2004.
+
+\bibitem{cglmp}
+D.~Collins, N.~Gisin, N.~Linden, S.~Massar, and S.~Popescu.
+\newblock Bell inequalities for arbitrarily high-dimensional systems.
+\newblock {\em Phys.\ Rev.\ Lett.}, 88:040404, 2002.
+
+\bibitem{dinic70}
+E.~A.~Dinic.
+\newblock Algorithm for solution of a problem of maximum flow in networks with power estimation.
+\newblock {\em Soviet Math.\ Dokl.}, 11:1277-1280, 1970.
+
+\bibitem{edmonds70}
+J.~Edmonds.
+\newblock Submodular functions, matroids, and certain polyhedra.
+\newblock In {\em Combinatorial Structures and Their Applications}, pages 69-87. Gordon and Breach, New York, 1970.
+
+\bibitem{edmondskarp72}
+J.~Edmonds and R.~M.~Karp.
+\newblock Theoretical improvements in algorithmic efficiency for network flow problems.
+\newblock {\em J.\ ACM}, 19(2):248-264, 1972.
+
+\bibitem{Fine82}
+A.~Fine.
+\newblock Hidden variables, joint probability, and the Bell inequalities.
+\newblock {\em Phys.\ Rev.\ Lett.}, 48:291-295, 1982.
+
+\bibitem{froissard81}
+M.~Froissart.
+\newblock Constructive generalization of Bell's inequalities.
+\newblock {\em Nuovo Cimento B}, 64:241-251, 1981.
+
+\bibitem{helly23}
+E.~Helly.
+\newblock \"Uber Mengen konvexer K\"orper mit gemeinschaftlichen Punkten.
+\newblock {\em Jahresber.\ Deutsch.\ Math.-Verein.}, 32:175-176, 1923.
+
+\bibitem{pironio05}
+S.~Pironio.
+\newblock Lifting Bell inequalities.
+\newblock {\em J.\ Math.\ Phys.}, 46:062112, 2005.
+
+\bibitem{pironio14}
+S.~Pironio.
+\newblock All `CHSH' polytopes.
+\newblock {\em J.\ Phys.\ A: Math.\ Theor.}, 47:424020, 2014.
+
+\bibitem{pr94}
+S.~Popescu and D.~Rohrlich.
+\newblock Quantum nonlocality as an axiom.
+\newblock {\em Found.\ Phys.}, 24:379-385, 1994.
+
+\bibitem{Schrijver89}
+A.~Schrijver.
+\newblock {\em Theory of Linear and Integer Programming}.
+\newblock John Wiley \& Sons, Chichester, 1989.
+
+\bibitem{sli03}
+C.~\'Sliwa.
+\newblock Symmetries of the Bell correlation inequalities.
+\newblock {\em Phys.\ Lett.\ A}, 317:165-168, 2003.
+
+\end{thebibliography}
+
+\end{document}
